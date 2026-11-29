@@ -25,6 +25,11 @@ jobs:
           restore-keys: ext-data-
       - uses: actions/cache/restore@v4
         with:
+          path: extban
+          key: ext-ban-none
+          restore-keys: ext-ban-
+      - uses: actions/cache/restore@v4
+        with:
           path: oddsdata
           key: nar-odds-none
           restore-keys: nar-odds-

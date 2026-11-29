@@ -260,3 +260,34 @@ for k in ('sbo', 'kayo'):
             for l in f:
                 x = json.loads(l); nall += 1; n65 += str(x.get('place')) == '65'
     P(f'[BN-5] {k}：全 {nall}レース中 ばんえい {n65}レース')
+
+# ---- BN-5 かよちん（ばんえい）＋指数の合成 ----
+KY = {}
+d_ = 'extban/kayo'
+for fn in (sorted(os.listdir(d_)) if os.path.isdir(d_) else []):
+    with gzip.open(f'{d_}/{fn}', 'rt') as f:
+        for l in f:
+            x = json.loads(l)
+            v = {int(k): float(vv) for k, vv in x['idx'].items()}
+            if len(v) >= 3:
+                m_, s_ = np.mean(list(v.values())), np.std(list(v.values())) or 1
+                for k, vv in v.items():
+                    KY[(x['date'], int(x['rno']), k)] = (vv - m_) / s_
+RN = {r['id']: r['rno'] for r in races}
+for d0 in (df, te):
+    d0['ky'] = [KY.get((a, RN[b], int(c)), np.nan) for a, b, c in zip(d0.date, d0.race, d0.num)]
+tr, va = df[df.split == 'train'], df[df.split == 'valid']
+P(f'\n[BN-5] かよちん（ばんえい）：指数のある馬 学習 {tr.ky.notna().mean():.0%} 検証 {va.ky.notna().mean():.0%} テスト {te.ky.notna().mean():.0%}')
+x = te[te.ky.notna()]
+if len(x) > 500:
+    P(f'  テスト（かよちんのある馬）3着以内AUC：かよちん {roc_auc_score(x.top3, x.ky):.3f}  指数 {roc_auc_score(x.top3, x["p_指数（全部）"]):.3f}  人気 {roc_auc_score(x.top3, x.mkt.fillna(0)):.3f}')
+    df['ky_have'] = df.ky.notna().astype(int); te['ky_have'] = te.ky.notna().astype(int)
+    tr, va = df[df.split == 'train'], df[df.split == 'valid']
+    c2 = FE + ['ky', 'ky_have']
+    m2 = fit(c2); te['p_s2'] = m2.predict(te[c2], num_iteration=m2.best_iteration)
+    x = te[te.ky.notna()]
+    P(f'  合成（指数＋かよちん）：全体 {roc_auc_score(te.top3, te.p_s2):.3f}（指数 {roc_auc_score(te.top3, te["p_指数（全部）"]):.3f}）  かよちんのある馬 {roc_auc_score(x.top3, x.p_s2):.3f}')
+    w = sum(roc_auc_score(g.top3, g.p_s2) > roc_auc_score(g.top3, g['p_指数（全部）']) for _, g in te.groupby('month'))
+    P(f'  合成が指数より良い月 {w}/{te.month.nunique()}')
+    y = te.sort_values('p_s2', ascending=False).groupby('race').head(1)
+    P(f'  合成1位 {len(y)}頭 勝率 {y.win.mean():.1%} 3着内 {y.top3.mean():.1%} 単回 {y.tw.sum() / (100 * len(y)):.0%} 複回 {y.fk.sum() / (100 * len(y)):.0%} 平均人気 {y["pop"].mean():.1f}')
