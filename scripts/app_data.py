@@ -349,6 +349,104 @@ try:
     n_ped = sum(1 for rr in races for h in rr['runners'] if h.get('sire'))
     out['notes']['chiho_ped'] = f'血統（父・母父）：{n_all}頭中 {n_ped}頭'
     out['notes']['chiho_noken'] = (f'能検：新馬戦の出走馬 {n_need}頭のうち {n_hit}頭の結果あり' if n_need else '能検：今日の新馬戦なし') + f'（収録 {sum(len(v) for v in nk_idx.values())}頭分。南関東・門別・金沢は取得元なし）'
+    # ばんえい（帯広）：ばんえい用の指数（BN-3、オッズ不使用）と合成（＋かよちん、BN-5）。平地の指数・外部指数とは別に作る
+    try:
+        from keiba import banei as BAN
+        bh = {}
+        if os.path.isdir('bandata/races'):
+            for fn in sorted(os.listdir('bandata/races')):
+                with gzip.open(f'bandata/races/{fn}', 'rt') as f:
+                    for l in f:
+                        r = json.loads(l); bh[r['id']] = r
+        bh = [r for r in bh.values() if r['date'] < day]
+        bids = [i for i in sorted(set(re.findall(r'race_id=(\d{12})', hl))) if i[4:6] == '65' and i[:4] + i[6:10] == day]
+        btoday = []
+        for rid in bids:
+            try:
+                r = nk.parse_shutuba(get(f'https://nar.netkeiba.com/race/shutuba.html?race_id={rid}').decode('utf-8', 'replace'), rid)
+                j = {} if NEXT else json.loads(get(f'https://nar.netkeiba.com/api/api_get_nar_odds.html?race_id={rid}&type=1&action=update'))
+                od = j.get('ary_odds') or {}
+                for h in r['runners']:
+                    o = od.get(f"{h['num']:02d}") or od.get(str(h['num'])) or {}
+                    if o.get('Odds') and re.fullmatch(r'\d+(\.\d+)?', str(o['Odds'])) and float(o['Odds']) > 0:
+                        h['tan'] = float(o['Odds']); h['pop'] = int(o['Ninki']) if str(o.get('Ninki', '')).isdigit() else h['pop']
+                btoday.append(r)
+            except Exception as e:  # noqa
+                print('banei ERR', rid, e)
+        if btoday and len(bh) > 1000:
+            bdf, BFE = BAN.frame(bh + btoday, '20250816')
+            # かよちん（当日分は上の外部指数のところで取ったもの、過去分は extban）
+            KYB = {}
+            if os.path.isdir('extban/kayo'):
+                for fn in sorted(os.listdir('extban/kayo')):
+                    with gzip.open(f'extban/kayo/{fn}', 'rt') as f:
+                        for l in f:
+                            x = json.loads(l); KYB[(x['date'], int(x['rno']))] = {int(k): float(v) for k, v in x['idx'].items()}
+            for (pc, rno), v in (locals().get('kayo') or {}).items():
+                if pc == '65':
+                    KYB[(day, int(rno))] = {int(k): float(vv) for k, vv in v.items()}
+            def kz(d_, r_, n_):
+                v = KYB.get((d_, r_)) or {}
+                if len(v) < 3 or n_ not in v:
+                    return np.nan
+                xs = list(v.values()); return (v[n_] - np.mean(xs)) / (np.std(xs) or 1)
+            BRN = {r['id']: r['rno'] for r in bh + btoday}
+            bdf['ky'] = [kz(a_, BRN[b_], int(c_)) for a_, b_, c_ in zip(bdf.date, bdf.race, bdf.num)]; bdf['ky_have'] = bdf.ky.notna().astype(int)
+            bp = bdf[(bdf.date < day) & (bdf.field >= 5) & bdf.pos.notna()]
+            bcut = (datetime.date(int(day[:4]), int(day[4:6]), int(day[6:])) - datetime.timedelta(days=60)).strftime('%Y%m%d')
+            btr, bva = bp[bp.date < bcut], bp[bp.date >= bcut]
+            btd = bdf[bdf.date == day].copy()
+            BP = dict(objective='binary', learning_rate=0.03, num_leaves=15, min_data_in_leaf=100, feature_fraction=0.8,
+                      bagging_fraction=0.8, bagging_freq=1, lambda_l2=5.0, verbose=-1, seed=7)
+            ltb = lambda p: np.log(np.clip(p, 1e-4, .9999) / (1 - np.clip(p, 1e-4, .9999)))
+            for cs, nm in ((BFE, 'score'), (BFE + ['ky', 'ky_have'], 'score2')):
+                m = lgb.train(BP, lgb.Dataset(btr[cs], btr.top3), 3000, valid_sets=[lgb.Dataset(bva[cs], bva.top3)], callbacks=[lgb.early_stopping(150, verbose=False)])
+                raw = m.predict(btd[cs], num_iteration=m.best_iteration)
+                ref = ltb(m.predict(btr[cs], num_iteration=m.best_iteration))
+                btd[nm] = 50 + 10 * (ltb(raw) - ref.mean()) / ref.std()
+                if nm == 'score':
+                    iso = IsotonicRegression(out_of_bounds='clip', y_min=1e-4, y_max=0.999).fit(m.predict(bva[cs], num_iteration=m.best_iteration), bva.top3)
+                    btd['p_place'] = iso.predict(raw)
+            btd['p_place'] = (btd.p_place / btd.groupby('race').p_place.transform('sum') * btd.field.clip(upper=3)).clip(upper=.98)
+            bpred = {(r_, int(n_)): x for r_, n_, x in zip(btd.race, btd.num, btd.to_dict('records'))}
+            fl = lambda v, k=1: round(float(v), k) if v is not None and v == v else None
+            nb = 0
+            for r in btoday:
+                inv = [1 / h['tan'] for h in r['runners'] if h.get('tan')]; tot = sum(inv) or 1
+                rr = {k: r.get(k) for k in ('place_name', 'rno', 'race_name', 'post_time', 'surface', 'distance', 'going', 'weather', 'moisture')}
+                rr['banei'] = True; rr['turn'] = '直線'; rr['id'] = r['id']; rr['verdict'] = '見送り'; rr['runners'] = []
+                kv = KYB.get((day, r['rno'])) or {}
+                for h in r['runners']:
+                    x = bpred.get((r['id'], h['num']), {})
+                    kyv = kz(day, r['rno'], h['num'])
+                    rr['runners'].append({'num': h['num'], 'waku': h['waku'], 'horse': h['horse'], 'jockey': h['jockey'], 'sexage': h['sexage'],
+                                          'kg': h['kg'], 'kg_diff': fl(x.get('kg_diff'), 0), 'hw': h['hw'], 'hw_diff': h['hw_diff'],
+                                          'odds': h.get('tan'), 'pop': h.get('pop'), 'cancel': h['pos_text'] == '取',
+                                          'mkt_p': round(1 / h['tan'] / tot, 4) if h.get('tan') else None,
+                                          'score': fl(x.get('score')), 'score2': fl(x.get('score2')) if kv else None, 'p_place': fl(x.get('p_place'), 4),
+                                          'ext': fl(50 + 10 * kyv) if kyv == kyv else None, 'ext_kayo': kv.get(h['num']),
+                                          'runs': int(x['nrun']) if x.get('nrun') == x.get('nrun') and x.get('nrun') is not None else 0})
+                    nb += x.get('score') is not None
+                rr['has_ext'] = bool(kv)
+                # 終わったレースの結果
+                try:
+                    pt = rr.get('post_time') or '99:99'
+                    if not NEXT and now.strftime('%H:%M') >= (datetime.datetime.strptime(pt, '%H:%M') + datetime.timedelta(minutes=15)).strftime('%H:%M'):
+                        res = nk.parse_nar_result(get(f'https://nar.netkeiba.com/race/result.html?race_id={r["id"]}').decode('utf-8', 'replace'))
+                        if any(v.get('pos') for v in res['runners'].values()):
+                            for h in rr['runners']:
+                                v = res['runners'].get(h['num']) or {}
+                                h['pos'] = v.get('pos'); h['pos_text'] = v.get('pos_text'); h['final_tan'] = v.get('tan')
+                            rr['payouts'] = {k: v for k, v in res['payouts'].items() if k in ('単勝', '複勝', 'ワイド', '馬連', '馬単', '3連複', '3連単')}
+                except Exception as e:  # noqa
+                    print('banei result ERR', r['id'], e)
+                races.append(rr)
+            out['notes']['chiho_banei'] = (f'ばんえい（帯広）{len(btoday)}R：指数はばんえい用（オッズ不使用・水分量と重量で補正した走破タイム、前走からの重量の増減×体重の増減など）。'
+                                           f'テスト1年で3着以内AUC 0.71（人気0.76）。合成＝指数＋かよちん 0.73。指数1位 複回86%・合成1位 複回88%で100%は超えない。{nb}頭に指数')
+        elif bids:
+            out['notes']['chiho_banei'] = 'ばんえい：過去データが足りず指数を作れず'
+    except Exception as e:  # noqa
+        out['notes']['chiho_banei'] = 'ばんえいの指数を作れず：' + str(e)[:120].replace('<', '').replace('>', '')
     out['modes']['chiho'] = races
     out['notes']['chiho'] = ('独自指数 v3（オッズ不使用・過去2年で学習。v3で競馬場ごとのレベル差を追加＝前走と違う場の馬の予測が改善）。テスト1年で3着以内AUC0.79・確率の当たり具合は良好だが、'
                              'EV買いの回収率は64〜75%で100%に届かず、モデルと市場がずれた馬は市場どおりの結果だった。'

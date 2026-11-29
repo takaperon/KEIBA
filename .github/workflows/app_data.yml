@@ -50,6 +50,16 @@ jobs:
           restore-keys: knavi-data-
       - uses: actions/cache/restore@v4
         with:
+          path: bandata
+          key: banei-data-none
+          restore-keys: banei-data-
+      - uses: actions/cache/restore@v4
+        with:
+          path: extban
+          key: ext-ban-none
+          restore-keys: ext-ban-
+      - uses: actions/cache/restore@v4
+        with:
           path: dailydata
           key: daily-data-none
           restore-keys: daily-data-

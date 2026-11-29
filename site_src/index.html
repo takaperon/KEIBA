@@ -116,7 +116,7 @@ function render(){
   main.innerHTML=note()+(r?race(r):'');
 }
 const esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-function note(){const nx=D.next?'<b>翌日の出走表</b>（前日の夜に作ったもの。馬体重と当日のオッズはまだ無い。地方は単勝オッズも無し。当日の朝からは「今日」で見てください）<br>':'';const cd=mode==='chuo'&&D.chuo_date&&D.chuo_date!==D.date?`<b>出馬表は ${+D.chuo_date.slice(4,6)}/${+D.chuo_date.slice(6)}（${'日月火水木金土'[new Date(+D.chuo_date.slice(0,4),+D.chuo_date.slice(4,6)-1,+D.chuo_date.slice(6)).getDay()]}）の分</b>（オッズは発売が始まってから）<br>`:'';const n=cd+(D.notes[mode]||'')+(D.notes[mode+'_ext']?'<br>'+D.notes[mode+'_ext']:'')+(mode==='chiho'&&D.notes.chiho_noken?'<br>'+D.notes.chiho_noken:'')+(D.notes[mode+'_pm']?'<br>'+D.notes[mode+'_pm']:'');const e=D.notes[mode+'_error'];return `<div class="warn">${nx}${n}${e?'<br>取得エラー：'+esc(e):''}</div>`}
+function note(){const nx=D.next?'<b>翌日の出走表</b>（前日の夜に作ったもの。馬体重と当日のオッズはまだ無い。地方は単勝オッズも無し。当日の朝からは「今日」で見てください）<br>':'';const cd=mode==='chuo'&&D.chuo_date&&D.chuo_date!==D.date?`<b>出馬表は ${+D.chuo_date.slice(4,6)}/${+D.chuo_date.slice(6)}（${'日月火水木金土'[new Date(+D.chuo_date.slice(0,4),+D.chuo_date.slice(4,6)-1,+D.chuo_date.slice(6)).getDay()]}）の分</b>（オッズは発売が始まってから）<br>`:'';const n=cd+(D.notes[mode]||'')+(D.notes[mode+'_ext']?'<br>'+D.notes[mode+'_ext']:'')+(mode==='chiho'&&D.notes.chiho_noken?'<br>'+D.notes.chiho_noken:'')+(mode==='chiho'&&D.notes.chiho_banei?'<br>'+D.notes.chiho_banei:'')+(D.notes[mode+'_pm']?'<br>'+D.notes[mode+'_pm']:'');const e=D.notes[mode+'_error'];return `<div class="warn">${nx}${n}${e?'<br>取得エラー：'+esc(e):''}</div>`}
 const SORTS=[['num','馬番'],['odds','単勝'],['score','SCORE'],['s2','合成'],['pp','3着内'],['ev','EV'],['ext','外部'],['mv','10→2分売れ'],['mv60','1時間前比'],['pos','着順']];
 let MV=(()=>{try{return localStorage.getItem('kb_mv')||'card'}catch(e){return 'card'}})();
 function setMV(v){MV=v;try{localStorage.setItem('kb_mv',v)}catch(e){}render()}
@@ -139,7 +139,7 @@ function raceTable(r){const isN=mode==='chiho';const fin=r.runners.some(h=>h.pos
   const q=(h,o)=>`openPed(${JSON.stringify(Object.assign({race:rctx(r)},o)).replace(/"/g,'&quot;')})`;
   const rows=sorted(r.runners).map(h=>`<tr class="${h.cancel?'cx':''} ${mvs?mvc(h):''}">${fin?`<td class="l">${h.pos!=null?`<span class="ps ${h.pos<=3?'p'+h.pos:''}">${h.pos}</span>`:`<span class="pop">${h.pos_text||''}</span>`}</td>`:''}
     <td class="l"><span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'}">${h.num}</span></td>
-    <td class="l"><span class="nm">${esc(h.horse)}</span>${noj(h)} <span class="sub">${h.sexage||''} ${h.kg||''}${h.hw?` ${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?' 初出':''}</span>${isN&&h.noken_need?nkLine(h,r):''}</td>
+    <td class="l"><span class="nm">${esc(h.horse)}</span>${noj(h)} <span class="sub">${h.sexage||''} ${h.kg||''}${h.kg_diff?`(${h.kg_diff>0?'+':''}${h.kg_diff})`:''}${h.hw?` ${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?' 初出':''}</span>${isN&&h.noken_need?nkLine(h,r):''}</td>
     <td class="l">${esc(h.jockey||'')}</td>
     <td class="k">${h.final_tan??h.odds??'-'}${h.prev_odds&&h.prev_odds!==h.odds?` <span class="lv ${h.odds<h.prev_odds?'dn':'upx'}">${h.odds<h.prev_odds?'↓':'↑'}${h.prev_odds}</span>`:''}</td><td>${h.pop??''}${h.mkt_p!=null?` <span class="sub">${Math.round(h.mkt_p*100)}%</span>`:''}</td>
     <td class="k sep ${isTop(r,h)?'s1':''}">${h.score??'-'}</td>
@@ -166,12 +166,12 @@ function race(r){
     const posb=fin?(h.pos!=null?`<span class="ps ${h.pos<=3?'p'+h.pos:''}">${h.pos}</span>`:`<span class="pop">${h.pos_text||''}</span>`):'';
     return `<div class="hr ${h.cancel?'cx':''} ${mvs?mvc(h):''}">
       <div class="l1">${posb}<span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'}">${h.num}</span><span class="nm">${esc(h.horse)}</span>${noj(h)}<span class="od">${live}${odds??'-'}<small>${h.pop?h.pop+'人気':''}</small></span></div>
-      <div class="l2"><span>${esc(h.jockey||'')}　${h.sexage||''}　${h.kg||''}${h.hw?`　${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?'　初出':''}</span><span>${h.mkt_p!=null?'市場'+Math.round(h.mkt_p*100)+'%':''}</span></div>
+      <div class="l2"><span>${esc(h.jockey||'')}　${h.sexage||''}　${h.kg||''}${h.kg_diff?`(${h.kg_diff>0?'+':''}${h.kg_diff})`:''}${h.hw?`　${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?'　初出':''}</span><span>${h.mkt_p!=null?'市場'+Math.round(h.mkt_p*100)+'%':''}</span></div>
       ${pedLine(h,r)}
       ${mt.length?`<div class="mt">${mt.map(x=>`<span>${x}</span>`).join('')}</div>`:''}
       ${isN&&h.noken_need?nkLine(h,r):''}</div>`}).join('');
   return `<div class="card"><div class="rh"><div class="rt">${r.place_name}${r.rno}R ${esc(r.race_name||'')}</div><div class="time">${r.post_time||''}</div></div>
-  <div class="meta">${r.surface||''}${r.turn&&r.turn!=='不明'?r.turn:''}${r.distance||''}m　${r.weather||''} ${r.going||''}${done(r)?'　<b>発走済み</b>':''}</div>
+  <div class="meta">${r.banei?`ばんえい 直線200m　${r.weather||''}　<b>水分${r.moisture??'-'}%</b>`:`${r.surface||''}${r.turn&&r.turn!=='不明'?r.turn:''}${r.distance||''}m　${r.weather||''} ${r.going||''}`}${done(r)?'　<b>発走済み</b>':''}</div>
   <span class="verdict">判定：${r.verdict}</span>
   ${WIDE()?raceTable(r):`<div class="vw"><button class="${MV==='card'?'on':''}" onclick="setMV('card')">1頭ずつ</button><button class="${MV==='idx'?'on':''}" onclick="setMV('idx')">指数を横に比べる</button></div>${MV==='idx'?raceIdx(r):`<div class="sb">${sb}</div>${rows}`}`}
   ${isN?nkTable(r):''}
