@@ -53,12 +53,14 @@ by_date = collections.defaultdict(list)
 for r in races:
     by_date[r['date']].append(r)
 JB = jst; TB = tst
+JM = collections.defaultdict(dict); JR = collections.defaultdict(list); RSTR = {}
 for day in sorted(by_date):
     todays = by_date[day]
     for r in todays:
         rs = [h for h in r['runners'] if h.get('num')]
         n = len(rs)
         fin = [h for h in rs if h.get('pos')]
+        fs = []
         for h in rs:
             hid = h.get('horse_id'); past = hist.get(hid, [])
             p5 = past[-5:]
@@ -92,6 +94,33 @@ for day in sorted(by_date):
             j = JB[jk]; t = TB[tr_]
             f['j_top3'] = (j[1] + 0.27 * 50) / (j[0] + 50); f['t_top3'] = (t[1] + 0.27 * 50) / (t[0] + 50)
             f['jockey'] = jk
+            # 騎手×水分量：同じくらいの水分量（±0.8%）での騎手の3着内率 − 騎手全体
+            if f['moist'] is not None:
+                jm = JM[jk]; b = int(f['moist'] / 0.8)
+                tot_ = [jm.get(k, [0, 0]) for k in (b - 1, b, b + 1)]
+                n_ = sum(x[0] for x in tot_); k_ = sum(x[1] for x in tot_)
+                f['j_moist'] = (k_ + f['j_top3'] * 30) / (n_ + 30) - f['j_top3']
+            # 騎手の最近60日
+            rc = [x for x in JR[jk] if dd(r['date'], x[0]) <= 60]
+            f['j_recent'] = (sum(x[1] for x in rc) + f['j_top3'] * 20) / (len(rc) + 20) - f['j_top3']
+            if past:
+                # 障害と最後の脚（通過は 第1・第2障害などの計測点。ゴールまでの順位の上げ下げ）
+                c = [x[1] for x in p5 if x[1].get('c_last') is not None]
+                f['gain_after'] = np.mean([x['c_last'] - x['pp'] for x in c]) if c else None
+                c2 = [x[1] for x in p5 if x[1].get('c_first') is not None and x[1].get('c_last') is not None]
+                f['obs_move'] = np.mean([x['c_first'] - x['c_last'] for x in c2]) if c2 else None
+                f['c_first5'] = np.mean([x['c_first'] for x in c2]) if c2 else None
+                l3 = [x[1]['l3z'] for x in p5 if x[1].get('l3z') is not None]
+                f['l3z5'] = np.mean(l3) if l3 else None
+                st_ = [x[1]['str'] for x in past[-3:] if x[1].get('str') is not None]
+                f['last_str'] = np.mean(st_) if st_ else None
+            fs.append(f)
+        sv = [x['fig_mean'] for x in fs if x.get('fig_mean') is not None]
+        rstr = float(np.mean(sv)) if len(sv) >= 3 else None  # 出走メンバーの強さ（クラスの代わり）
+        for f in fs:
+            f['field_str'] = rstr
+            f['str_diff'] = (rstr - f['last_str']) if rstr is not None and f.get('last_str') is not None else None  # 昇級・降級の代わり
+            RSTR[r['id']] = rstr
             rows.append(f)
     # この日の結果を履歴に足す（次の日から使う）
     for r in todays:
@@ -103,17 +132,24 @@ for day in sorted(by_date):
             fig = None
             if t and r.get('moisture') is not None and h.get('kg'):
                 fig = float(reg.predict([[r['moisture'], h['kg'], r['moisture'] ** 2]])[0] - t)
-            rec = {'pos': h.get('pos'), 'pp': (h['pos'] - 1) / max(1, n - 1) if h.get('pos') else 1.0, 'kg': h.get('kg'), 'moist': r.get('moisture'),
+            cs_ = h.get('corners') or []
+            l3s = [x.get('last3f') for x in fin if x.get('last3f')]
+            rec_x = {'c_first': (cs_[0] - 1) / max(1, n - 1) if cs_ else None, 'c_last': (cs_[-1] - 1) / max(1, n - 1) if cs_ else None,
+                     'l3z': ((np.mean(l3s) - h['last3f']) / (np.std(l3s) or 1)) if h.get('last3f') and len(l3s) >= 3 else None, 'str': RSTR.get(r['id'])}
+            rec = {**rec_x, 'pos': h.get('pos'), 'pp': (h['pos'] - 1) / max(1, n - 1) if h.get('pos') else 1.0, 'kg': h.get('kg'), 'moist': r.get('moisture'),
                    'fig': fig, 'gap': (t - wt) if t and wt else None, 'kg_hw': h['kg'] / h['hw'] if h.get('kg') and h.get('hw') else None}
             if h.get('horse_id'):
                 hist[h['horse_id']].append((r['date'], rec))
             t3 = 1 if h.get('pos') and h['pos'] <= 3 else 0
             jk, tr_ = h.get('jockey') or '', re.sub(r'^\S*\s', '', h.get('trainer') or '')
             JB[jk][0] += 1; JB[jk][1] += t3; TB[tr_][0] += 1; TB[tr_][1] += t3
+            if r.get('moisture') is not None:
+                b = int(r['moisture'] / 0.8); JM[jk].setdefault(b, [0, 0]); JM[jk][b][0] += 1; JM[jk][b][1] += t3
+            JR[jk].append((r['date'], t3))
 df = pd.DataFrame(rows)
 df = df[df.pos.notna() | df.tan.notna()]
 df['top3'] = ((df.pos >= 1) & (df.pos <= 3)).astype(int); df['win'] = (df.pos == 1).astype(int)
-for c in ('kg', 'hw', 'fig_best', 'fig_mean', 'pp5', 'last_fig', 'kg_hw', 'j_top3', 'gap5', 'pp_moist', 'kg_diff'):
+for c in ('kg', 'hw', 'fig_best', 'fig_mean', 'pp5', 'last_fig', 'kg_hw', 'j_top3', 'gap5', 'pp_moist', 'kg_diff', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'j_moist', 'j_recent'):
     g = df.groupby('race')[c]
     df[c + '_z'] = (df[c] - g.transform('mean')) / g.transform('std').replace(0, np.nan)
 df['kg_x_hwd'] = df.kg_diff * df.hw_diff  # オーナー指定：重量の増減 × 体重の増減
@@ -121,7 +157,8 @@ df['split'] = np.where(df.date < TRAIN_END, 'train', np.where(df.date < VALID_EN
 df['mkt'] = 1 / df.tan
 df = df[df.field >= 5]
 FE = ['field', 'moist', 'kg', 'hw', 'hw_diff', 'age', 'sex', 'waku', 'nrun', 'kg_hw', 'kg_diff', 'days', 'moist_diff', 'last_pp', 'last_fig', 'last_gap', 'last_kg_hw',
-      'pp5', 'fig_best', 'fig_mean', 'gap5', 'win_r', 'top3_r', 'pp_moist', 'n_moist', 'pp_heavy', 'kg_over_max', 'j_top3', 't_top3', 'kg_x_hwd'] + [c for c in df.columns if c.endswith('_z')]
+      'pp5', 'fig_best', 'fig_mean', 'gap5', 'win_r', 'top3_r', 'pp_moist', 'n_moist', 'pp_heavy', 'kg_over_max', 'j_top3', 't_top3', 'kg_x_hwd',
+      'j_moist', 'j_recent', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'field_str', 'str_diff'] + [c for c in df.columns if c.endswith('_z')]
 tr, va, te = df[df.split == 'train'], df[df.split == 'valid'], df[df.split == 'test'].copy()
 P(f'\n学習 {tr.race.nunique()}R ／ 検証 {va.race.nunique()}R ／ テスト {te.race.nunique()}R（{te.date.min()}〜{te.date.max()}）')
 
@@ -155,9 +192,10 @@ def fit(cs, y='top3'):
 
 P('\n[BN-3] ばんえい用の指数（オッズ不使用）テスト期間：3着以内 AUC / logloss ・ 1着 AUC')
 base = [c for c in FE if c not in ('kg_x_hwd',)]
+NEW = {'j_moist', 'j_recent', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'field_str', 'str_diff'} | {c + '_z' for c in ('gain_after', 'obs_move', 'c_first5', 'l3z5', 'j_moist', 'j_recent')}
 res = {}
-for nm, cs in (('近走の着順だけ', ['field', 'last_pp', 'pp5', 'top3_r', 'win_r', 'nrun']), ('指数（重量×体重なし）', [c for c in base if c not in ('kg_diff', 'kg_diff_z', 'hw_diff')]),
-               ('指数（全部）', FE)):
+for nm, cs in (('近走の着順だけ', ['field', 'last_pp', 'pp5', 'top3_r', 'win_r', 'nrun']), ('指数（重量×体重なし）', [c for c in base if c not in ('kg_diff', 'kg_diff_z', 'hw_diff') and c not in NEW]),
+               ('指数（1回目の要素）', [c for c in FE if c not in NEW]), ('指数（全部）', FE)):
     m = fit(cs); p = m.predict(te[cs], num_iteration=m.best_iteration); mw = fit(cs, 'win'); pw = mw.predict(te[cs], num_iteration=mw.best_iteration)
     te['p_' + nm] = p; res[nm] = (m, cs)
     P(f'  {nm:<20} {roc_auc_score(te.top3, p):.3f} / {log_loss(te.top3, p):.4f} ・ {roc_auc_score(te.win, pw):.3f}')
