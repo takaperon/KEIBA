@@ -250,3 +250,13 @@ alld['grp'] = np.select([(alld.kg_diff > 10) & (alld.hw_diff < -10), (alld.kg_di
 for gname, g in alld.groupby('grp'):
     s = '  '.join(f'{h} {x.top3.mean() - x.exp.mean():+.1%}(n{len(x)}, 複回{x.fk.mean():.0f}%)' for h, x in g.groupby('half'))
     P(f'  {gname:<20} {s}')
+
+# ---- BN-5 外部指数（水分ボンバー・かよちん）にばんえいがあるか ----
+E_ = 'extdata'
+for k in ('sbo', 'kayo'):
+    d_ = f'{E_}/{k}'; n65 = nall = 0
+    for fn in (sorted(os.listdir(d_)) if os.path.isdir(d_) else []):
+        with gzip.open(f'{d_}/{fn}', 'rt') as f:
+            for l in f:
+                x = json.loads(l); nall += 1; n65 += str(x.get('place')) == '65'
+    P(f'[BN-5] {k}：全 {nall}レース中 ばんえい {n65}レース')
