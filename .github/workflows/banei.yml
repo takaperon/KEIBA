@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/banei.py', '.github/workflows/banei.yml']
+    paths: ['scripts/banei.py', 'keiba/banei.py', '.github/workflows/banei.yml']
 permissions:
   contents: write
 jobs:
