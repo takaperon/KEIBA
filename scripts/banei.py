@@ -187,3 +187,12 @@ P('  重量÷馬体重（帯ごと）：' + '  '.join(f'{k} {g.top3.mean() - g.e
 for mb, g0 in alld.assign(mb=pd.cut(alld.moist, [-1, 1.5, 2.5, 3.5, 99], labels=['水分〜1.5', '1.6〜2.5', '2.6〜3.5', '3.6〜'])).groupby('mb', observed=True):
     s = g0.groupby(pd.cut(g0.kg_diff, [-999, -1, 0, 10, 999], labels=['重量減', '同じ', '+1〜10', '+11〜']), observed=True).apply(lambda g: f'{g.top3.mean() - g.exp.mean():+.1%}(n{len(g)})', include_groups=False)
     P(f'  {mb}：' + '  '.join(f'{k} {v}' for k, v in s.items()))
+# 偏りの確認：同じ組み合わせが前半（学習＋検証）と後半（テスト）で同じ向きか
+P('\n[BN-3b] 前半（〜2025-11-16）と後半（テスト）で同じ向きか（3着内率の差：実際−人気からの見込み）')
+alld['half'] = np.where(alld.split == 'test', '後半', '前半')
+alld['grp'] = np.select([(alld.kg_diff > 10) & (alld.hw_diff < -10), (alld.kg_diff > 0) & (alld.hw_diff < 0), (alld.kg_diff < 0) & (alld.hw_diff > 0),
+                         (alld.kg_diff == 0) & (alld.hw_diff <= -11), (alld.kg_diff > 0) & (alld.hw_diff > 10)],
+                        ['重量+11以上・体重−11以上', '重量増・体重減', '重量減・体重増', '重量同じ・体重−11以上', '重量増・体重+11以上'], 'その他')
+for gname, g in alld.groupby('grp'):
+    s = '  '.join(f'{h} {x.top3.mean() - x.exp.mean():+.1%}(n{len(x)}, 複回{x.fk.mean():.0f}%)' for h, x in g.groupby('half'))
+    P(f'  {gname:<20} {s}')
