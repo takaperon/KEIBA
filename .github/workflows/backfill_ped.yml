@@ -59,8 +59,9 @@ jobs:
             end = end if n<end else end+d.timedelta(days=1)
             print(min(300,int((end-n).total_seconds()/60)))")
           echo "使える時間 $M 分"
-          if [ "$M" -lt 15 ] || [ -f bandata/DONE ] || [ -f bandata/STOPPED ]; then echo "取らない"; exit 0; fi
-          python3 scripts/backfill_nar.py --data bandata --only-banei --max-minutes $M 2>&1 | tail -5
+          if [ "$M" -lt 15 ] || [ -f bandata/STOPPED ]; then echo "取らない"; exit 0; fi
+          rm -f bandata/DONE  # 2026-11-29：学習を増やすため 2023-11 までさかのぼる（取り済みの日は飛ばすので、終われば毎晩は前日分だけ）
+          python3 scripts/backfill_nar.py --data bandata --only-banei --oldest 20231101 --max-minutes $M 2>&1 | tail -5
       - uses: actions/cache/save@v4
         if: always()
         with:
