@@ -54,6 +54,7 @@ for r in races:
     by_date[r['date']].append(r)
 JB = jst; TB = tst
 JM = collections.defaultdict(dict); JR = collections.defaultdict(list); RSTR = {}
+ELO = collections.defaultdict(lambda: 1500.0); ELN = collections.Counter()
 for day in sorted(by_date):
     todays = by_date[day]
     for r in todays:
@@ -114,6 +115,7 @@ for day in sorted(by_date):
                 f['l3z5'] = np.mean(l3) if l3 else None
                 st_ = [x[1]['str'] for x in past[-3:] if x[1].get('str') is not None]
                 f['last_str'] = np.mean(st_) if st_ else None
+            f['elo'] = ELO[hid] if hid else 1500.0; f['elo_n'] = ELN[hid]
             fs.append(f)
         sv = [x['fig_mean'] for x in fs if x.get('fig_mean') is not None]
         rstr = float(np.mean(sv)) if len(sv) >= 3 else None  # 出走メンバーの強さ（クラスの代わり）
@@ -122,6 +124,20 @@ for day in sorted(by_date):
             f['str_diff'] = (rstr - f['last_str']) if rstr is not None and f.get('last_str') is not None else None  # 昇級・降級の代わり
             RSTR[r['id']] = rstr
             rows.append(f)
+    # 強さのレート（Elo 型）：同じレースの全組み合わせで勝ち負けを数え、日の終わりに更新
+    for r in todays:
+        fin = [h for h in r['runners'] if h.get('pos') and h.get('horse_id')]
+        if len(fin) < 3:
+            continue
+        dl = collections.Counter()
+        for a_ in fin:
+            for b_ in fin:
+                if a_ is b_:
+                    continue
+                ea = 1 / (1 + 10 ** ((ELO[b_['horse_id']] - ELO[a_['horse_id']]) / 400))
+                dl[a_['horse_id']] += (1.0 if a_['pos'] < b_['pos'] else 0.0) - ea
+        for k, v in dl.items():
+            ELO[k] += 24 * v / (len(fin) - 1); ELN[k] += 1
     # この日の結果を履歴に足す（次の日から使う）
     for r in todays:
         rs = [h for h in r['runners'] if h.get('num')]
@@ -149,7 +165,7 @@ for day in sorted(by_date):
 df = pd.DataFrame(rows)
 df = df[df.pos.notna() | df.tan.notna()]
 df['top3'] = ((df.pos >= 1) & (df.pos <= 3)).astype(int); df['win'] = (df.pos == 1).astype(int)
-for c in ('kg', 'hw', 'fig_best', 'fig_mean', 'pp5', 'last_fig', 'kg_hw', 'j_top3', 'gap5', 'pp_moist', 'kg_diff', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'j_moist', 'j_recent'):
+for c in ('kg', 'hw', 'fig_best', 'fig_mean', 'pp5', 'last_fig', 'kg_hw', 'j_top3', 'gap5', 'pp_moist', 'kg_diff', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'j_moist', 'j_recent', 'elo'):
     g = df.groupby('race')[c]
     df[c + '_z'] = (df[c] - g.transform('mean')) / g.transform('std').replace(0, np.nan)
 df['kg_x_hwd'] = df.kg_diff * df.hw_diff  # オーナー指定：重量の増減 × 体重の増減
@@ -158,7 +174,7 @@ df['mkt'] = 1 / df.tan
 df = df[df.field >= 5]
 FE = ['field', 'moist', 'kg', 'hw', 'hw_diff', 'age', 'sex', 'waku', 'nrun', 'kg_hw', 'kg_diff', 'days', 'moist_diff', 'last_pp', 'last_fig', 'last_gap', 'last_kg_hw',
       'pp5', 'fig_best', 'fig_mean', 'gap5', 'win_r', 'top3_r', 'pp_moist', 'n_moist', 'pp_heavy', 'kg_over_max', 'j_top3', 't_top3', 'kg_x_hwd',
-      'j_moist', 'j_recent', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'field_str', 'str_diff'] + [c for c in df.columns if c.endswith('_z')]
+      'j_moist', 'j_recent', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'field_str', 'str_diff', 'elo', 'elo_n'] + [c for c in df.columns if c.endswith('_z')]
 tr, va, te = df[df.split == 'train'], df[df.split == 'valid'], df[df.split == 'test'].copy()
 P(f'\n学習 {tr.race.nunique()}R ／ 検証 {va.race.nunique()}R ／ テスト {te.race.nunique()}R（{te.date.min()}〜{te.date.max()}）')
 
@@ -192,10 +208,10 @@ def fit(cs, y='top3'):
 
 P('\n[BN-3] ばんえい用の指数（オッズ不使用）テスト期間：3着以内 AUC / logloss ・ 1着 AUC')
 base = [c for c in FE if c not in ('kg_x_hwd',)]
-NEW = {'j_moist', 'j_recent', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'field_str', 'str_diff'} | {c + '_z' for c in ('gain_after', 'obs_move', 'c_first5', 'l3z5', 'j_moist', 'j_recent')}
+NEW = {'j_moist', 'j_recent', 'gain_after', 'obs_move', 'c_first5', 'l3z5', 'field_str', 'str_diff', 'elo', 'elo_n', 'elo_z'} | {c + '_z' for c in ('gain_after', 'obs_move', 'c_first5', 'l3z5', 'j_moist', 'j_recent')}
 res = {}
 for nm, cs in (('近走の着順だけ', ['field', 'last_pp', 'pp5', 'top3_r', 'win_r', 'nrun']), ('指数（重量×体重なし）', [c for c in base if c not in ('kg_diff', 'kg_diff_z', 'hw_diff') and c not in NEW]),
-               ('指数（1回目の要素）', [c for c in FE if c not in NEW]), ('指数（全部）', FE)):
+               ('指数（1回目の要素）', [c for c in FE if c not in NEW]), ('指数（Eloなし）', [c for c in FE if not c.startswith('elo')]), ('Eloだけ', ['elo', 'elo_z', 'elo_n', 'field']), ('指数（全部）', FE)):
     m = fit(cs); p = m.predict(te[cs], num_iteration=m.best_iteration); mw = fit(cs, 'win'); pw = mw.predict(te[cs], num_iteration=mw.best_iteration)
     te['p_' + nm] = p; res[nm] = (m, cs)
     P(f'  {nm:<20} {roc_auc_score(te.top3, p):.3f} / {log_loss(te.top3, p):.4f} ・ {roc_auc_score(te.win, pw):.3f}')
