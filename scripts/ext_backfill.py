@@ -34,6 +34,7 @@ def main():
     ap.add_argument('--data', required=True)
     ap.add_argument('--oldest', default='20241115')
     ap.add_argument('--max-minutes', type=float, default=320)
+    ap.add_argument('--only-banei', action='store_true')  # BN-5：かよちんのばんえいだけ（水分ボンバーは帯広を扱っていない）
     a = ap.parse_args()
     deadline = time.time() + a.max_minutes * 60
     for d in ('kayo', 'sbo'):
@@ -59,7 +60,7 @@ def main():
             sm = get(f'https://kayochinkeiba.com/sitemap-posttype-post.{ym}.xml')
             for u in re.findall(r'<loc>([^<]+)</loc>', sm):
                 k = ext.kayo_url_key(u)
-                if not k or k[1] == '65' or u in kdone or k[0] < a.oldest or k[0] >= today.strftime('%Y%m%d'):
+                if not k or ((k[1] != '65') if a.only_banei else (k[1] == '65')) or u in kdone or k[0] < a.oldest or k[0] >= today.strftime('%Y%m%d'):
                     continue
                 if time.time() > deadline:
                     break
@@ -71,6 +72,8 @@ def main():
                 if nk % 20 == 0:
                     save()
         save()
+        if a.only_banei:
+            raise SystemExit(0)
         # 水分ボンバー：日付ページ → 各レース
         day = today - datetime.timedelta(days=1)
         old = datetime.datetime.strptime(a.oldest, '%Y%m%d').date()

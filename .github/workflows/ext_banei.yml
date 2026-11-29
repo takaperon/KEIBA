@@ -1,0 +1,33 @@
+name: ext_banei
+# BN-5：かよちんのばんえいの指数（過去分＋毎日前日分）。3秒間隔。データはキャッシュだけ
+on:
+  schedule:
+    - cron: '10 16 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ext_banei.yml']
+permissions:
+  contents: write
+concurrency:
+  group: ext_banei
+jobs:
+  e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: extban
+          key: ext-ban-none
+          restore-keys: ext-ban-
+      - run: pip install -q beautifulsoup4 lxml
+      - run: python3 scripts/ext_backfill.py --data extban --oldest 20231101 --only-banei --max-minutes 100 | tail -3 || true
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: extban
+          key: ext-ban-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: always()
+        run: python3 -c "import json;s=json.load(open('extban/ext_state.json'));print('kayo posts',len(s['kayo_done']))" || true
