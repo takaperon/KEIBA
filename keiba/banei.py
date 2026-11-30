@@ -26,7 +26,7 @@ def frame(races, TRAIN_END, VALID_END='99999999', P=lambda *a: None):
             if t and h.get('kg') and h.get('pos'):
                 X.append([r['moisture'], h['kg'], r['moisture'] ** 2]); Y.append(t)
     reg = LinearRegression().fit(np.array(X), np.array(Y))
-    P(f'  走破タイムの基準（学習期間 {len(Y)}走）：水分1%あたり {reg.coef_[0]:+.2f}秒、重量10kgあたり {reg.coef_[1] * 10:+.2f}秒')
+    P(f'  走破タイムの基準（学習期間 {len(Y)}走）：水分1%あたり（水分1.0%→2.0%で）{reg.coef_[0] + reg.coef_[2] * 3.0:+.2f}秒、（2.0%→3.0%で）{reg.coef_[0] + reg.coef_[2] * 5.0:+.2f}秒、重量10kgあたり {reg.coef_[1] * 10:+.2f}秒')
 
     hist = collections.defaultdict(list)      # horse_id -> [(date, dict)]
     jst = collections.defaultdict(lambda: [0, 0]); tst = collections.defaultdict(lambda: [0, 0])
