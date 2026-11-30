@@ -303,6 +303,24 @@ try:
             out['notes']['chiho_pm'] = f'血統印：得意条件 {len(good)}組から（血統データ {len(pedj)}頭分・収集途中）。印のある馬 {np_}頭'
     except Exception as e:  # noqa
         out['notes']['chiho_pm'] = '血統印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
+    # 馬自身の得意条件の印（AM 2026-11-30）：馬場・距離・競馬場
+    try:
+        from keiba import apt as APT
+        AH = APT.history(hist, lambda r: r['place'])
+        TD = {x['id']: x for x in today}; na = 0
+        for rr in races:
+            r = TD.get(rr['id'])
+            if not r:
+                continue
+            hid = {h['num']: h.get('horse_id') for h in r['runners']}
+            for h in rr['runners']:
+                m = APT.marks(AH.get(hid.get(h['num'])) or [], r.get('surface'), r.get('distance'), r['place'], r.get('going'), 'nar')
+                if m:
+                    h['apt'] = [k for k, _ in m]; h['apt_why'] = [w for _, w in m]; na += 1
+        out['notes']['chiho_apt'] = (f'適性印（馬自身の過去の走り）：馬場・距離・競馬場で、その条件の3着内率が高くほかより明らかに良いと◎。'
+                                     f'テスト1年で、同じ人気の馬より3着内が2.8〜4.2ポイント多い（複回は80%前後で100%は超えない）。印のある馬 {na}頭')
+    except Exception as e:  # noqa
+        out['notes']['chiho_apt'] = '適性印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
     # 能力検査（新馬・初出走の馬だけ）：collect_noken が集めた公式の結果を馬名で引く
     NOKEN_SRC = {'35': '岩手', '36': '岩手', '50': '兵庫', '51': '兵庫', '55': '佐賀', '48': '名古屋', '47': '笠松', '54': '高知'}
     NOKEN_NONE = {'42': '南関東の能検結果は nankankeiba.com にしかなく、取得用のサーバーから拒否される（403）',
@@ -659,6 +677,23 @@ try:
             out['notes']['chuo_pm'] = f'血統印（中央は◎のみ）：得意条件 {len(jgood)}組から。◎ {nj}頭'
     except Exception as e:  # noqa
         out['notes']['chuo_pm'] = '血統印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
+    # 馬自身の得意条件の印（AM 2026-11-30）：中央は馬場だけ（距離・競馬場はテストで差が無かった）
+    try:
+        from keiba import apt as APT
+        hj_ = histj if 'histj' in dir() else [r for r in JM.load() if r['date'] < cday]
+        AHJ = APT.history([dict(r, going=(r.get('going_turf') if r.get('surface') == '芝' else (r.get('going_dirt') or r.get('going_turf')))) for r in hj_],
+                          lambda r: r['place_code'] + (r.get('surface') or ''))
+        na = 0
+        for rr in races:
+            d = cards.get(rr['id']) or {}
+            hid = {x['num']: x.get('horse_id') for x in d.get('runners') or []}
+            for h in rr['runners']:
+                m = APT.marks(AHJ.get(hid.get(h['num'])) or [], rr.get('surface'), rr.get('distance'), None, rr.get('going'), 'jra')
+                if m:
+                    h['apt'] = [k for k, _ in m]; h['apt_why'] = [w for _, w in m]; na += 1
+        out['notes']['chuo_apt'] = f'適性印（馬自身の過去の走り）：中央は馬場だけ。テスト1年で同じ人気の馬より3着内が2.3ポイント多い（9/11か月、複回83%）。印のある馬 {na}頭'
+    except Exception as e:  # noqa
+        out['notes']['chuo_apt'] = '適性印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
     try:
         if NEXT or cday > now.strftime('%Y%m%d'):
             raise StopIteration  # まだ走っていない日は結果を取りに行かない
