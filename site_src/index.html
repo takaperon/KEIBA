@@ -181,7 +181,7 @@ function race(r){
 }
 function pedLine(h,r){if(h.sire==null&&h.damsire==null)return '';if(!h.sire&&!h.damsire)return '<div class="l3">血統の掲載なし</div>';
   const q=(o)=>`openPed(${JSON.stringify(Object.assign({race:rctx(r)},o)).replace(/"/g,'&quot;')})`;
-  return `<div class="l3">父 <a href="javascript:void 0" onclick="${q({s:h.sire})}">${esc(h.sire||'—')}</a>　母父 <a href="javascript:void 0" onclick="${q({m:h.damsire})}">${esc(h.damsire||'—')}</a>${h.sire&&h.damsire?`<a class="x" href="javascript:void 0" onclick="${q({s:h.sire,m:h.damsire})}">父×母父</a>`:''}${h.pm?` <span style="margin-left:6px">血統${pmCell(h)}</span>`:''}${h.apt&&h.apt.length?` <span style="margin-left:6px">適性${aptCell(h)}</span>`:''}</div>`}
+  return `<div class="l3">父 <a href="javascript:void 0" onclick="${q({s:h.sire})}">${esc(h.sire||'—')}</a>　母父 <a href="javascript:void 0" onclick="${q({m:h.damsire})}">${esc(h.damsire||'—')}</a>${h.sire&&h.damsire?`<a class="x" href="javascript:void 0" onclick="${q({s:h.sire,m:h.damsire})}">父×母父</a>`:''}${h.pm?` <span style="margin-left:6px">血統${pmCell(h)}</span>`:''}${h.apt&&h.apt.length?` <span style="margin-left:6px">適性${aptCell(h)}</span>`:''}</div>${h.jpos?`<div class="l3" style="color:#b45309">騎手：${esc(h.jpos)}</div>`:''}`}
 const APL={going:'馬',dist:'距',venue:'場'};
 function aptCell(h,big){if(!h.apt||!h.apt.length)return big?'<span class="sub">－</span>':'';return `<a href="javascript:void 0" class="pmk p2" style="white-space:nowrap" onclick="alert(${JSON.stringify((h.apt_why||[]).join('\n')).replace(/"/g,'&quot;')})">${h.apt.map(k=>APL[k]).join('')}◎</a>`}
 function pmCell(h,big){if(h.pm==null)return big?'<span class="sub">—</span>':'';const m=h.pm===2?'◎':h.pm===1?'○':'';if(!m)return big?'<span class="sub">－</span>':'';

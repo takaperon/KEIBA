@@ -321,6 +321,18 @@ try:
                                      f'テスト1年で、同じ人気の馬より3着内が2.8〜4.2ポイント多い（複回は80%前後で100%は超えない）。印のある馬 {na}頭')
     except Exception as e:  # noqa
         out['notes']['chiho_apt'] = '適性印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
+    # 経験の浅い馬（0〜2走）の騎手の「前に行かせる度」（JP 2026-11-30。表示だけ）
+    try:
+        from keiba import jpos as JPO
+        JPD = JPO.build(hist)
+        for rr in races:
+            for h in rr['runners']:
+                if (h.get('runs') or 0) <= 2:
+                    lb = JPO.label(JPD.get(JPO.jk(h.get('jockey'))))
+                    if lb:
+                        h['jpos'] = lb
+    except Exception as e:  # noqa
+        print('jpos ERR', e)
     # 能力検査（新馬・初出走の馬だけ）：collect_noken が集めた公式の結果を馬名で引く
     NOKEN_SRC = {'35': '岩手', '36': '岩手', '50': '兵庫', '51': '兵庫', '55': '佐賀', '48': '名古屋', '47': '笠松', '54': '高知'}
     NOKEN_NONE = {'42': '南関東の能検結果は nankankeiba.com にしかなく、取得用のサーバーから拒否される（403）',
@@ -694,6 +706,17 @@ try:
         out['notes']['chuo_apt'] = f'適性印（馬自身の過去の走り）：中央は馬場だけ。テスト1年で同じ人気の馬より3着内が2.3ポイント多い（9/11か月、複回83%）。印のある馬 {na}頭'
     except Exception as e:  # noqa
         out['notes']['chuo_apt'] = '適性印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
+    try:
+        from keiba import jpos as JPO
+        JPD = JPO.build(hj_)
+        for rr in races:
+            for h in rr['runners']:
+                if (h.get('runs') or 0) <= 2:
+                    lb = JPO.label(JPD.get(JPO.jk(h.get('jockey'))))
+                    if lb:
+                        h['jpos'] = lb
+    except Exception as e:  # noqa
+        print('jpos ERR', e)
     try:
         if NEXT or cday > now.strftime('%Y%m%d'):
             raise StopIteration  # まだ走っていない日は結果を取りに行かない
