@@ -1,0 +1,51 @@
+name: apt_mark
+# 馬自身の得意条件の印（AM）。集計値だけを analysis へ
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/apt_mark.py', '.github/workflows/apt_mark.yml']
+permissions:
+  contents: write
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q origin data && mkdir -p jradata && git --work-tree=jradata checkout origin/data -- races && git reset -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: peddata
+          key: ped-data-none
+          restore-keys: ped-data-
+      - uses: actions/cache/restore@v4
+        with:
+          path: dailydata
+          key: daily-data-none
+          restore-keys: daily-data-
+      - uses: actions/cache/restore@v4
+        with:
+          path: nardata
+          key: nar-data-none
+          restore-keys: nar-data-
+      - uses: actions/cache/restore@v4
+        with:
+          path: extdata
+          key: ext-data-none
+          restore-keys: ext-data-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy pandas scikit-learn lightgbm
+      - run: set -o pipefail; python3 scripts/apt_mark.py jra 2>&1 | grep -v Warning | tee apt_jra.txt
+      - if: always()
+        run: set -o pipefail; python3 scripts/apt_mark.py nar nardata 2>&1 | grep -v Warning | tee apt_nar.txt
+      - if: always()
+        run: |
+          mkdir -p an && cp apt_jra.txt apt_nar.txt an/ 2>/dev/null || true
+          git fetch -q origin analysis && for f in $(git ls-tree --name-only origin/analysis); do [ -f an/$f ] || git show origin/analysis:$f > an/$f 2>/dev/null || true; done
+          cd an && git init -q && git checkout -q -b analysis
+          git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com add -A
+          git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com commit -q -m a
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" analysis
