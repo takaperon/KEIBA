@@ -183,8 +183,15 @@ try:
             ext_err.append('水分ボンバー：' + str(e)[:60].replace('<', '').replace('>', ''))
         kayo = {}
         try:
-            sm = get(f'https://kayochinkeiba.com/sitemap-posttype-post.{day[:6]}.xml').decode('utf-8', 'replace')
-            for u in re.findall(r'<loc>([^<]+)</loc>', sm):
+            # 記事は前日の夜に出るので、月の変わり目は前の月のサイトマップに載る。トップページのリンクも見る（2026-12-01 かよちん0R の修正）
+            us = set(re.findall(r'href="(https://kayochinkeiba\.com/' + day[2:] + r'[a-z]+/)"', get('https://kayochinkeiba.com/').decode('utf-8', 'replace')))
+            pm_ = (datetime.date(int(day[:4]), int(day[4:6]), 1) - datetime.timedelta(days=1)).strftime('%Y%m')
+            for ym in (day[:6], pm_):
+                try:
+                    us |= set(re.findall(r'<loc>([^<]+)</loc>', get(f'https://kayochinkeiba.com/sitemap-posttype-post.{ym}.xml').decode('utf-8', 'replace')))
+                except Exception as e:  # noqa
+                    print('kayo sitemap ERR', ym, e)
+            for u in sorted(us):
                 k = ext.kayo_url_key(u)
                 if k and k[0] == day:
                     try:

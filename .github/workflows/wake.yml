@@ -1,0 +1,42 @@
+name: wake
+# 定時実行が何時間も遅れる・来ないことがある（2026-12-01：collect_nar も app_data も昼まで動かず、かよちんも0R）ので、
+# 1つのジョブが起きていて、昼間は collect_nar が止まっていたら起こし、app_data を1時間ごとに起こす。6時間弱で自分を起こし直す。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 */3 * * *'
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: wake
+  cancel-in-progress: false
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: 見張り
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          api() { curl -s -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          busy() { local a b; a=$(api "https://api.github.com/repos/$R/actions/workflows/$1/runs?status=in_progress" | python3 -c "import json,sys;print(json.load(sys.stdin).get('total_count',0))"); b=$(api "https://api.github.com/repos/$R/actions/workflows/$1/runs?status=queued" | python3 -c "import json,sys;print(json.load(sys.stdin).get('total_count',0))"); echo $((a+b)); }
+          kick() { api -X POST "https://api.github.com/repos/$R/actions/workflows/$1/dispatches" -d '{"ref":"main"}' -o /dev/null -w "kick $1 %{http_code}\n"; }
+          age() { api "https://api.github.com/repos/$R/actions/workflows/$1/runs?per_page=1" | python3 -c "
+          import json,sys,datetime as d
+          r=json.load(sys.stdin)['workflow_runs']
+          print(int((d.datetime.now(d.timezone.utc)-d.datetime.fromisoformat(r[0]['created_at'].replace('Z','+00:00'))).total_seconds()/60) if r else 9999)"; }
+          END=$(( $(date +%s) + 340*60 ))
+          while [ $(date +%s) -lt $END ]; do
+            H=$(TZ=Asia/Tokyo date +%-H)
+            if [ $H -ge 8 ] && [ $H -lt 21 ] && [ "$(busy collect_nar.yml)" = "0" ]; then kick collect_nar.yml; fi
+            if [ $H -ge 7 ] && [ $H -lt 23 ] && [ "$(busy app_data.yml)" = "0" ] && [ "$(age app_data.yml)" -ge 55 ]; then kick app_data.yml; fi
+            sleep 600
+          done
+      - name: 自分を起こし直す
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/${{ github.repository }}/actions/workflows/wake.yml/dispatches -d '{"ref":"main"}' -w "%{http_code}\n"
