@@ -131,3 +131,24 @@ for rel in (False, True):
         if t:
             P(f'\n[JC-2] 競馬場・距離とも印{"（上乗せ分）" if rel else ""}：テスト {t["n"]}騎乗 差{t["d"]:+.1%} 複回{t["fk"]:.0f}% 平均人気{t["pop"]:.1f}')
 json.dump({f'{k}|{int(rel)}': v for (k, rel), v in CH.items()}, open(f'jc_rule_{MODE}.json', 'w'))
+
+# ---- JC-3 跳ねの確認：競馬場別の印（全体の腕を含む）----
+if ('ven', False) in CH:
+    xs = [x for x in te if mark(x, 'ven', *CH[('ven', False)], False)]
+    f = sorted([x['fk'] for x in xs], reverse=True)
+    P(f'\n[JC-3] 競馬場別の印 テスト {len(xs)}騎乗：複回 {np.mean(f):.0f}%、最高1本除く {(sum(f) - f[0]) / len(f):.0f}%、上位1%除く {(sum(f) - sum(f[:max(1, len(f) // 100)])) / len(f):.0f}%、最高 {f[0]:.0f}円')
+    mo = collections.defaultdict(list)
+    for x in xs:
+        mo[x['date'][:6]].append(x['fk'])
+    P('  月ごと：' + '  '.join(f'{k} {np.mean(v):.0f}%({len(v)})' for k, v in sorted(mo.items())))
+    jc = collections.defaultdict(list)
+    for x in xs:
+        jc[(x['j'], x['venue'])].append(x)
+    top = sorted(jc.items(), key=lambda kv: -len(kv[1]))[:15]
+    P('  多い組（騎手・競馬場：騎乗数 差 複回）：' + '  '.join(f'{j}・{v} {len(g)} {np.mean([x["e"] for x in g]):+.0%} {np.mean([x["fk"] for x in g]):.0f}%' for (j, v), g in top))
+    P(f'  印のついた組の数 {len(jc)}、騎手の数 {len({j for j, _ in jc})}')
+    # 同じ騎手の印なしの騎乗（騎手の腕だけの分）
+    js = {j for j, _ in jc}
+    ys = [x for x in te if x['j'] in js and not mark(x, 'ven', *CH[('ven', False)], False)]
+    s = ev(ys)
+    P(f'  （比べ）同じ騎手の印なしの騎乗 {s["n"]} 差{s["d"]:+.1%} 複回{s["fk"]:.0f}%')
