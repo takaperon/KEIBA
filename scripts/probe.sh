@@ -15,5 +15,6 @@ h = g(('cname=' + c[0]).encode()); time.sleep(3)
 rc = jra.cnames(h, 'pw01dde')[:1]; print('race', rc)
 x = g(('cname=' + rc[0]).encode())
 d = jra.parse_card(x); print({k: d.get(k) for k in ('going_turf', 'going_dirt', 'weather', 'surface')})
-i = x.find('baba'); print(re.sub(r'\s+', ' ', x[max(0, i - 300):i + 900]))
+for m in re.finditer(r'class="[^"]*(baba|race_header|turf|durt|weather)[^"]*"', x):
+    print(m.start(), re.sub(r'\s+', ' ', x[m.start():m.start() + 300]))
 P
