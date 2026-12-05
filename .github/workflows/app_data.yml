@@ -16,7 +16,7 @@ permissions:
   actions: write
 concurrency:
   group: app_data
-  cancel-in-progress: true
+  cancel-in-progress: false  # 2026-12-05：夜は翌日分も作って50分ほどかかり、次の回に毎回取り消されて夜の更新が止まっていた
 jobs:
   a:
     runs-on: ubuntu-latest
