@@ -1,20 +1,19 @@
 #!/bin/bash
-# JRA 出馬表の馬場状態の書き方（今日のもの）
+# デイリー うま屋：チャンピオンズカップ（中京11R、12/6）のページ
 set -u
 O=$1; mkdir -p $O
 pip install -q beautifulsoup4 lxml >/dev/null 2>&1
-python3 - > $O/going.txt <<'P'
-import sys, re, urllib.request, time
-sys.path.insert(0, '.')
-from keiba import jra
-UA = 'Mozilla/5.0 (compatible; KEIBA-personal/0.1)'
-g = lambda d: jra.decode(urllib.request.urlopen(urllib.request.Request('https://www.jra.go.jp/JRADB/accessD.html', data=d, headers={'User-Agent': UA}), timeout=30).read())
-top = g(b'cname=pw01dli00/F3'); time.sleep(3)
-c = [x for x in jra.cnames(top, 'pw01drl')][:1]; print('list', c)
-h = g(('cname=' + c[0]).encode()); time.sleep(3)
-rc = jra.cnames(h, 'pw01dde')[:1]; print('race', rc)
-x = g(('cname=' + rc[0]).encode())
-d = jra.parse_card(x); print({k: d.get(k) for k in ('going_turf', 'going_dirt', 'weather', 'surface')})
-for m in re.finditer(r'class="[^"]*(baba|race_header|turf|durt|weather)[^"]*"', x):
-    print(m.start(), re.sub(r'\s+', ' ', x[m.start():m.start() + 300]))
-P
+for id in 202607050211 202607040211 202607060211; do
+  curl -s -A 'Mozilla/5.0 (compatible; KEIBA-personal/0.1)' "https://www.daily.co.jp/umaya/race/shutsuba.shtml?race_id=$id" -o p.html -w "$id %{http_code} %{size_download}\n" >> $O/codes.txt
+  python3 -c "
+import sys;sys.path.insert(0,'.')
+from keiba import daily
+from bs4 import BeautifulSoup
+h=open('p.html',encoding='utf-8',errors='replace').read();p=daily.parse(h)
+s=BeautifulSoup(h,'lxml');print('$id',(s.title.get_text(strip=True) if s.title else '')[:60],p['date'],len(p['rows']),list(p['rows'].items())[:3])
+for tb in s.find_all('table')[:6]:
+    tr=tb.find_all('tr')
+    if tr: print('  表',[x.get_text('',strip=True)[:8] for x in tr[0].find_all(['th','td'])][:8])
+" >> $O/daily_cc.txt
+  sleep 4
+done
