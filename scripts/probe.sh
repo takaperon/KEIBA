@@ -1,11 +1,8 @@
 #!/bin/bash
-# かよちん：12月のサイトマップと今日の記事が取れるか
+# JRA が今こちらを断っているか（トップと出馬表の入口だけ）
 set -u
 O=$1; mkdir -p $O
 UA='Mozilla/5.0 (compatible; KEIBA-personal/0.1)'
-for u in "https://kayochinkeiba.com/sitemap-posttype-post.202612.xml" "https://kayochinkeiba.com/sitemap.xml" "https://kayochinkeiba.com/261201ooi/" "https://kayochinkeiba.com/"; do
-  curl -s -L -A "$UA" "$u" -o p.html -w "$u %{http_code} %{size_download}\n" >> $O/codes.txt
-  grep -o '<loc>[^<]*</loc>' p.html | tail -5 >> $O/codes.txt
-  grep -o 'href="https://kayochinkeiba.com/26120[^"]*"' p.html | sort -u | head -10 >> $O/codes.txt
-  sleep 3
-done
+curl -s -A "$UA" "https://www.jra.go.jp/" -o /dev/null -w "top %{http_code}\n" >> $O/codes.txt; sleep 5
+curl -s -A "$UA" -X POST -d 'cname=pw01dli00/F3' "https://www.jra.go.jp/JRADB/accessD.html" -o d.html -w "denma %{http_code} %{size_download}\n" >> $O/codes.txt; sleep 5
+curl -s -A "Mozilla/5.0" "https://www.jra.go.jp/" -o /dev/null -w "top(別UA) %{http_code}\n" >> $O/codes.txt
