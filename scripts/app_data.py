@@ -5,7 +5,7 @@
       v2 はテストで回収率100%を超えなかったので、推奨買い目は出さない（全レース「見送り」）。
 中央：JRA公式の当日出馬表（scripts/today.py と同じ）。HORSE指数（中央版、2026-11-21 検証済み）を表示。作れなかったときだけ暫定指数。
 """
-import collections, gzip, json, os, re, sys, time, datetime, urllib.request
+import collections, gzip, json, os, re, sys, time, datetime, urllib.request, urllib.error
 import numpy as np, pandas as pd, lightgbm as lgb
 from sklearn.isotonic import IsotonicRegression
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,8 +32,15 @@ def get(u, data=None):
         time.sleep(w)
     _last[0] = time.time()
     req = urllib.request.Request(u, data=data, headers={'User-Agent': UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read()
+    for i, wait in enumerate((20, 60, None)):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            # JRA は開催日の混雑で一時的に 503 を返すことがある（2026-12-05）。JRA だけ、間をあけて2回まで取り直す
+            if 'jra.go.jp' in u and e.code in (502, 503, 504) and wait:
+                print('JRA', e.code, '→', wait, '秒待って取り直す'); time.sleep(wait); _last[0] = time.time(); continue
+            raise
 
 
 out = {'date': day, 'built_at': now.strftime('%Y-%m-%d %H:%M'), 'modes': {}, 'notes': {}, 'next': NEXT}
@@ -499,6 +506,10 @@ try:
     alld = sorted({c[-11:-3] for c in jra.cnames(top, 'pw01drl') if c[-11:-3] >= day})
     cday = alld[0] if alld else day
     out['chuo_date'] = cday
+    # 開催日でない日（平日）は出馬表を取りに行かない。前日の17時以降と、翌日分（NEXT）のときだけ取る（2026-12-05 オーナー指摘：平日に何度も取りに行かない）
+    _tom = (datetime.date(int(day[:4]), int(day[4:6]), int(day[6:])) + datetime.timedelta(days=1)).strftime('%Y%m%d')
+    if alld and cday > day and not (NEXT or (cday == _tom and now.hour >= 17)):
+        raise StopIteration(f'次の中央開催は {int(cday[4:6])}/{int(cday[6:])}。前日の17時ごろから出馬表を表示')
     lists = [c for c in jra.cnames(top, 'pw01drl') if c[-11:-3] == cday]
     races = []
     cards = {}
@@ -748,12 +759,28 @@ try:
     except Exception as e:  # noqa
         print('jra result ERR', e)
     out['modes']['chuo'] = races
+    if races and not NEXT:
+        os.makedirs('chuolast', exist_ok=True)
+        json.dump({'date': cday, 'built_at': out['built_at'], 'races': races, 'notes': {k: v for k, v in out['notes'].items() if k.startswith('chuo')}},
+                  open('chuolast/chuo.json', 'w'), ensure_ascii=False)
     out['notes'].setdefault('chuo', 'HORSE指数（中央版）を作れなかったので、暫定指数（近4走の着差×レースの格、未検証）を表示。推奨買い目は出さない。')
     if any('新馬' in (r.get('race_name') or '') for r in races):
         out['notes']['chuo'] += '<br>新馬戦：中央には地方のような能力検査（時計を計る検査レース）がなく、JRA公式サイトにゲート試験の時計も見当たらないため、能検タイムは出せない。'
+except StopIteration as e:
+    out['modes']['chuo'] = []
+    out['notes']['chuo'] = str(e)
 except Exception as e:  # noqa
-    out['notes']['chuo_error'] = str(e)[:200]
     print('chuo error', e)
+    # 取れなかったときは、同じ開催日の前回の表示を残す（JRA の一時的な混雑で中央が消えないように）
+    try:
+        L = json.load(open('chuolast/chuo.json'))
+        if L['date'] == out.get('chuo_date', day) and not NEXT:
+            out['modes']['chuo'] = L['races']; out['notes'].update(L['notes'])
+            out['notes']['chuo_error'] = f"JRAのサイトが混んでいて取れなかった（{str(e)[:60]}）。{L['built_at']} 時点の表示"
+        else:
+            out['notes']['chuo_error'] = str(e)[:200]
+    except Exception:  # noqa
+        out['notes']['chuo_error'] = str(e)[:200]
 
 os.makedirs('appout', exist_ok=True)
 json.dump(out, open('appout/app_next.json' if NEXT else 'appout/app.json', 'w'), ensure_ascii=False)

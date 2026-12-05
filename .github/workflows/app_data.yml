@@ -50,6 +50,11 @@ jobs:
           restore-keys: knavi-data-
       - uses: actions/cache/restore@v4
         with:
+          path: chuolast
+          key: chuo-last-none
+          restore-keys: chuo-last-
+      - uses: actions/cache/restore@v4
+        with:
           path: bandata
           key: banei-data-none
           restore-keys: banei-data-
@@ -83,6 +88,11 @@ jobs:
         run: |
           H=$(TZ=Asia/Tokyo date +%H)
           if [ $H -ge 17 ]; then APP_NEXT=1 timeout 30m python3 scripts/app_data.py nardata || echo "翌日分の作成に失敗"; fi
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: chuolast
+          key: chuo-last-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/cache/save@v4
         if: always()
         with:
