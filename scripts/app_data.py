@@ -721,7 +721,17 @@ try:
                 m = APT.marks(AHJ.get(hid.get(h['num'])) or [], rr.get('surface'), rr.get('distance'), None, rr.get('going'), 'jra')
                 if m:
                     h['apt'] = [k for k, _ in m]; h['apt_why'] = [w for _, w in m]; na += 1
-        out['notes']['chuo_apt'] = f'適性印（馬自身の過去の走り）：中央は馬場だけ。テスト1年で同じ人気の馬より3着内が2.3ポイント多い（9/11か月、複回83%）。印のある馬 {na}頭'
+        # 騎手の競馬場別の印（JC 2026-12-05）
+        from keiba import jcond as JCD
+        JS_ = JCD.build(hj_, lambda r: (r.get('place_name') or '') + (r.get('surface') or ''))
+        nj_ = 0
+        for rr in races:
+            for h in rr['runners']:
+                m = JCD.mark(JS_, h.get('jockey'), (rr.get('place_name') or '') + (rr.get('surface') or ''))
+                if m:
+                    h['apt'] = (h.get('apt') or []) + ['jockey']; h['apt_why'] = (h.get('apt_why') or []) + [m]; nj_ += 1
+        out['notes']['chuo_apt'] = (f'適性印（馬自身の過去の走り）：中央は馬場だけ。テスト1年で同じ人気の馬より3着内が2.3ポイント多い（9/11か月、複回83%）。印のある馬 {na}頭。'
+                                    f'騎◎＝その騎手のこの競馬場での成績が良い（80騎乗以上・同じ人気より3着内+3%以上・複回100%以上）。テスト2026年で3着内+2.8pt、ただし大きい払戻を除くと複回は印なしと同じ。{nj_}頭')
     except Exception as e:  # noqa
         out['notes']['chuo_apt'] = '適性印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
     try:
