@@ -602,8 +602,10 @@ try:
                     if not (d.get('kai') and d.get('day')):
                         continue
                     rid = f"{cday[:4]}{d['place']}{d['kai']:02d}{d['day']:02d}{d['rno']:02d}"; nidm[x['id']] = rid
-                    if rid in DYH:  # 前の回（前日の夜など）に取った発走前のページを使う
-                        continue
+                    o_ = DYH.get(rid) or {}
+                    if o_ and any(v.get('mark') for v in o_.values()) and sum(v.get('sp') is not None for v in o_.values()) >= len(o_) / 2:
+                        continue  # 前の回（前日の夜など）に取った発走前のページを使う
+                    # 印もSPもそろっていないときは取り直す（2026-12-06：チャンピオンズカップは早く取った版に印・SPが無く、そのまま使い続けていた）
                     try:
                         pg = daily.parse(get(daily.url(rid)).decode('utf-8', 'replace'))
                     except Exception as e:  # noqa
