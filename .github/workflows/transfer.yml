@@ -1,0 +1,33 @@
+name: transfer
+# 地方の移籍初戦（TR）。集計値だけを analysis へ
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/transfer.py', '.github/workflows/transfer.yml']
+permissions:
+  contents: write
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: nardata
+          key: nar-data-none
+          restore-keys: nar-data-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy
+      - run: set -o pipefail; python3 scripts/transfer.py nardata 2>&1 | tee transfer.txt
+      - if: always()
+        run: |
+          mkdir -p an && cp transfer.txt an/ 2>/dev/null || true
+          git fetch -q origin analysis && for f in $(git ls-tree --name-only origin/analysis); do [ -f an/$f ] || git show origin/analysis:$f > an/$f 2>/dev/null || true; done
+          cd an && git init -q && git checkout -q -b analysis
+          git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com add -A
+          git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com commit -q -m a
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" analysis
