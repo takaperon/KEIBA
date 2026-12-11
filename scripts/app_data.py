@@ -333,7 +333,7 @@ try:
                     h['apt'] = [k for k, _ in m]; h['apt_why'] = [w for _, w in m]; na += 1
         # 移籍初戦の狙い目（TR3 2026-12-11）
         from keiba import transfer as TRF
-        TRT = TRF.build(hist); nt_ = 0; ntr_ = 0
+        TRT = TRF.build(hist); nt_ = 0; ntr_ = 0; out['debug_trgood'] = [list(k)+list(v) for k, v in TRT['good'].items()]
         for rr in races:
             r = TD.get(rr['id'])
             if not r:
@@ -343,6 +343,8 @@ try:
                 L_ = TRT['last'].get(hid.get(h['num']))
                 if L_ and TRF.ORG.get(L_) and TRF.ORG.get(r['place']) and TRF.ORG[L_] != TRF.ORG[r['place']]:
                     ntr_ += 1
+                    k_ = (TRF.ORG[L_], TRF.ORG[r['place']]); jn_ = TRF.jk(h.get('jockey'))
+                    out.setdefault('debug_tr', []).append([rr['id'], h['num'], k_[0], k_[1], k_ in TRT['good'], h.get('jockey'), jn_, TRT['JL'].get((k_[1], jn_))])
                 m = TRF.mark(TRT, hid.get(h['num']), r['place'], h.get('jockey'))
                 if m:
                     h['apt'] = (h.get('apt') or []) + ['transfer']; h['apt_why'] = (h.get('apt_why') or []) + [m]; nt_ += 1; na += 1
