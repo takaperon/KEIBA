@@ -23,18 +23,29 @@ c2 = cols + ['ext_w', 'ext_have']
 m2 = lgb.train(PARAMS, lgb.Dataset(tr[c2], tr.top3), 3000, valid_sets=[lgb.Dataset(va[c2], va.top3)], callbacks=[lgb.early_stopping(100, verbose=False)])
 df['s2'] = np.where(df.ext_have == 1, m2.predict(df[c2], num_iteration=m2.best_iteration), np.nan)
 df['mkt'] = 1 / df.tan
-# 血統◎（アプリと同じ：その日より前のデータで作る。ここでは公開日より前で固定）
-if ped:
-    good = PMK.build(races, ped, LIVE)
-    hid = {(r['id'], h.get('num')): h.get('horse_id') for r in races for h in r['runners']}
-    pmv = []
-    for a, b in zip(df.race, df.num):
-        p = ped.get(hid.get((a, b)) or ''); r = RACE[a]
-        pmv.append(PMK.mark(good, r['place'], r.get('surface'), r.get('distance'), r.get('going'), p[0], p[2], r.get('place_name'))[0] if p else 0)
-    df['pm'] = pmv
-else:
-    df['pm'] = 0
+# 血統◎：テスト期間は VALID_END より前、公開後は LIVE より前のデータで作る（その期間を作る側に入れない）
+GOOD = {u: PMK.build(races, ped, u) for u in (VALID_END, LIVE)} if ped else {}
+hid = {(r['id'], h.get('num')): h.get('horse_id') for r in races for h in r['runners']}
 
+
+def pmcol(u):
+    pm, asp = [], []
+    for a, b in zip(df.race, df.num):
+        p = ped.get(hid.get((a, b)) or '') if ped else None; r = RACE[a]
+        if not p:
+            pm.append(0); asp.append(''); continue
+        c = PMK.conds(r['place'], r.get('surface'), r.get('distance'), r.get('going'))
+        m_, _ = PMK.mark(GOOD[u], r['place'], r.get('surface'), r.get('distance'), r.get('going'), p[0], p[2], r.get('place_name'))
+        hit = sorted({k for k, v in c.items() for who, nm in (('父', p[0]), ('母父', p[2])) if (who, nm, k, v) in GOOD[u]})
+        pm.append(m_); asp.append(','.join(hit))
+    return pm, asp
+
+
+if ped:
+    df['pm_t'], df['asp_t'] = pmcol(VALID_END)
+    df['pm_l'], df['asp_l'] = pmcol(LIVE)
+else:
+    df['pm_t'] = df['pm_l'] = 0; df['asp_t'] = df['asp_l'] = ''
 
 def nums(s):
     return tuple(int(x) for x in re.findall(r'\d+', str(s)))
@@ -107,8 +118,25 @@ for pn, g in lv.groupby('pn'):
 # 新馬戦
 block('新馬戦・公開前のテスト期間', te[te.shinba])
 block('新馬戦・公開後', lv[lv.shinba])
-# 血統◎
-for nm, g in (('公開前のテスト期間', te), ('公開後', lv)):
-    x = g[g.pm == 2]
-    if len(x):
-        P(f'\n[血統◎・{nm}] {len(x)}頭 3着内 {x.top3.mean():.1%}（同じ人気の平均 {x.exp.mean():.1%}、差 {x.top3.mean() - x.exp.mean():+.1%}） 複回 {x.fk.sum() / (100 * len(x)):.0%}')
+# 血統◎（2026-12-11 オーナー「血統でも重、不良が効いているのかもしれない」）
+GN = lambda g: '重/不良' if (g or '') in ('重', '不', '不良') else '良/稍重'
+df['gn'] = df.race.map(lambda r: GN(RACE[r].get('going')))
+te = df[(df.date >= VALID_END) & (df.date < LIVE)]; lv = df[df.date >= LIVE]
+for nm, g, pc, ac in (('公開前のテスト期間', te, 'pm_t', 'asp_t'), ('公開後', lv, 'pm_l', 'asp_l')):
+    P(f'\n[血統◎・{nm}] レースの馬場：' + '  '.join(f'{k} {v:.0%}' for k, v in g.drop_duplicates('race').gn.value_counts(normalize=True).items()))
+    def ln(lab, x):
+        if len(x) >= 10:
+            P(f'  {lab:<26}{len(x):>5}頭 3着内 {x.top3.mean():5.1%}（同じ人気 {x.exp.mean():5.1%}、差 {x.top3.mean() - x.exp.mean():+5.1%}） 複回 {x.fk.sum() / (100 * len(x)):4.0%}')
+        else:
+            P(f'  {lab:<26}{len(x):>5}頭')
+    x = g[g[pc] == 2]
+    ln('◎ 全体', x)
+    for gg in ('良/稍重', '重/不良'):
+        ln(f'◎ レースの馬場 {gg}', x[x.gn == gg])
+    ln('◎ 馬場の得意が当たった（重/不良）', x[x[ac].str.contains('going') & (x.gn == '重/不良')])
+    ln('◎ 馬場の得意が当たった（良/稍重）', x[x[ac].str.contains('going') & (x.gn == '良/稍重')])
+    ln('◎ 馬場の得意なし（距離・場だけ）', x[~x[ac].str.contains('going')])
+    ln('◎ 距離の得意あり', x[x[ac].str.contains('dist')])
+    ln('◎ 競馬場の得意あり', x[x[ac].str.contains('venue')])
+    y = g[(g[pc] >= 1) & g[ac].str.contains('going') & (g.gn == '重/不良')]
+    ln('○◎ 重/不良が得意で今日が重/不良', y)
