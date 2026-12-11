@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/transfer.py', 'scripts/transfer2.py', '.github/workflows/transfer.yml']
+    paths: ['scripts/transfer.py', 'scripts/transfer2.py', 'scripts/transfer3.py', '.github/workflows/transfer.yml']
 permissions:
   contents: write
 jobs:
@@ -21,11 +21,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q numpy
-      - run: set -o pipefail; python3 scripts/transfer.py nardata 2>&1 | tee transfer.txt; python3 scripts/transfer2.py nardata 2>&1 | tee transfer2.txt
+      - run: pip install -q numpy scikit-learn
+      - run: set -o pipefail; python3 scripts/transfer.py nardata 2>&1 | tee transfer.txt; python3 scripts/transfer2.py nardata 2>&1 | tee transfer2.txt; python3 scripts/transfer3.py nardata 2>&1 | tee transfer3.txt
       - if: always()
         run: |
-          mkdir -p an && cp transfer.txt transfer2.txt an/ 2>/dev/null || true
+          mkdir -p an && cp transfer.txt transfer2.txt transfer3.txt an/ 2>/dev/null || true
           git fetch -q origin analysis && for f in $(git ls-tree --name-only origin/analysis); do [ -f an/$f ] || git show origin/analysis:$f > an/$f 2>/dev/null || true; done
           cd an && git init -q && git checkout -q -b analysis
           git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com add -A
