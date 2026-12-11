@@ -331,8 +331,21 @@ try:
                 m = APT.marks(AH.get(hid.get(h['num'])) or [], r.get('surface'), r.get('distance'), r['place'], r.get('going'), 'nar')
                 if m:
                     h['apt'] = [k for k, _ in m]; h['apt_why'] = [w for _, w in m]; na += 1
+        # 移籍初戦の狙い目（TR3 2026-12-11）
+        from keiba import transfer as TRF
+        TRT = TRF.build(hist); nt_ = 0
+        for rr in races:
+            r = TD.get(rr['id'])
+            if not r:
+                continue
+            hid = {h['num']: h.get('horse_id') for h in r['runners']}
+            for h in rr['runners']:
+                m = TRF.mark(TRT, hid.get(h['num']), r['place'], h.get('jockey'))
+                if m:
+                    h['apt'] = (h.get('apt') or []) + ['transfer']; h['apt_why'] = (h.get('apt_why') or []) + [m]; nt_ += 1; na += 1
         out['notes']['chiho_apt'] = (f'適性印（馬自身の過去の走り）：馬場・距離・競馬場で、その条件の3着内率が高くほかより明らかに良いと◎。'
-                                     f'テスト1年で、同じ人気の馬より3着内が2.8〜4.2ポイント多い（複回は80%前後で100%は超えない）。印のある馬 {na}頭')
+                                     f'テスト1年で、同じ人気の馬より3着内が2.8〜4.2ポイント多い（複回は80%前後で100%は超えない）。印のある馬 {na}頭。'
+                                     f'移◎＝移籍初戦の狙い目（相性の良い移籍元→移籍先の組で、地元の上位騎手が乗る）。テスト期間で同じ人気より3着内+6.5pt・複回94%（100%は超えない）。{nt_}頭')
     except Exception as e:  # noqa
         out['notes']['chiho_apt'] = '適性印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
     # 経験の浅い馬（0〜2走）の騎手の「前に行かせる度」（JP 2026-11-30。表示だけ）
