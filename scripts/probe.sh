@@ -1,19 +1,13 @@
 #!/bin/bash
-# デイリー うま屋：チャンピオンズカップ（中京11R、12/6）のページ
+# 2026-12-12：中央（JRA）が 12/8〜 403。原因の確認（同じ UA で各1回だけ）と、netkeiba の中央出馬表が取れるか
 set -u
 O=$1; mkdir -p $O
-pip install -q beautifulsoup4 lxml >/dev/null 2>&1
-for id in 202607050211 202607040211 202607060211; do
-  curl -s -A 'Mozilla/5.0 (compatible; KEIBA-personal/0.1)' "https://www.daily.co.jp/umaya/race/shutsuba.shtml?race_id=$id" -o p.html -w "$id %{http_code} %{size_download}\n" >> $O/codes.txt
-  python3 -c "
-import sys;sys.path.insert(0,'.')
-from keiba import daily
-from bs4 import BeautifulSoup
-h=open('p.html',encoding='utf-8',errors='replace').read();p=daily.parse(h)
-s=BeautifulSoup(h,'lxml');print('$id',(s.title.get_text(strip=True) if s.title else '')[:60],p['date'],len(p['rows']),list(p['rows'].items())[:3])
-for tb in s.find_all('table')[:6]:
-    tr=tb.find_all('tr')
-    if tr: print('  表',[x.get_text('',strip=True)[:8] for x in tr[0].find_all(['th','td'])][:8])
-" >> $O/daily_cc.txt
-  sleep 4
-done
+UA='Mozilla/5.0 (compatible; KEIBA-personal/0.1; +https://github.com/takaperon)'
+curl -s -A "$UA" https://www.jra.go.jp/robots.txt -o $O/jra_robots.txt -w "robots %{http_code}\n" >> $O/codes.txt; sleep 4
+curl -s -A "$UA" https://www.jra.go.jp/ -o $O/jra_top.html -D $O/jra_top.hdr -w "top %{http_code} %{size_download}\n" >> $O/codes.txt; sleep 4
+curl -s -A "$UA" -d 'cname=pw01dli00/F3' https://www.jra.go.jp/JRADB/accessD.html -o $O/jra_d.html -D $O/jra_d.hdr -w "accessD %{http_code} %{size_download}\n" >> $O/codes.txt; sleep 4
+curl -s -A "$UA" https://race.netkeiba.com/robots.txt -o $O/nk_robots.txt -w "nk_robots %{http_code}\n" >> $O/codes.txt; sleep 4
+curl -s -A "$UA" "https://race.netkeiba.com/top/race_list_sub.html?kaisai_date=20261212" -o $O/nk_list.html -w "nk_list %{http_code} %{size_download}\n" >> $O/codes.txt
+head -c 1500 $O/jra_d.html > $O/jra_d_head.txt; head -c 1500 $O/jra_top.html > $O/jra_top_head.txt
+grep -o 'race_id=[0-9]*' $O/nk_list.html | sort -u | head -40 > $O/nk_ids.txt
+rm -f $O/jra_top.html $O/jra_d.html
