@@ -1,0 +1,40 @@
+name: live_jra
+# 中央版の公開後の成績（LV-中央）。集計値だけを analysis へ
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/live_jra.py', '.github/workflows/live_jra.yml']
+permissions:
+  contents: write
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q origin data && mkdir -p jradata && git --work-tree=jradata checkout origin/data -- races && git reset -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: jranku
+          key: jra-nk-none
+          restore-keys: jra-nk-
+      - run: cp jranku/races/nk_*.jsonl jradata/races/ 2>/dev/null || true
+      - uses: actions/cache/restore@v4
+        with:
+          path: dailydata
+          key: daily-data-none
+          restore-keys: daily-data-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q numpy pandas scikit-learn lightgbm
+      - run: set -o pipefail; python3 scripts/live_jra.py 2>&1 | grep -v Warning | tee live_jra.txt
+      - if: always()
+        run: |
+          mkdir -p an && cp live_jra.txt an/ 2>/dev/null || true
+          git fetch -q origin analysis && for f in $(git ls-tree --name-only origin/analysis); do [ -f an/$f ] || git show origin/analysis:$f > an/$f 2>/dev/null || true; done
+          cd an && git init -q && git checkout -q -b analysis
+          git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com add -A
+          git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com commit -q -m a
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" analysis
