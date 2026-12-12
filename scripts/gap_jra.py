@@ -126,7 +126,7 @@ def line(lab, x, xv):
     if len(x) < 150:
         return
     P(f'  {lab:<30}{len(x):>6}頭 3着内 {x.top3.mean():5.1%}  市場との差 {x.top3.mean() - x.exp.mean():+5.1%}  HORSEとの差 {x.top3.mean() - x.h.mean():+5.1%}  '
-      f'複回 {x.fk.sum() / (100 * len(x)):4.0f}%  ｜検証期間 {len(xv):>5}頭 市場との差 {xv.top3.mean() - xv.exp.mean():+5.1%} HORSEとの差 {xv.top3.mean() - xv.h.mean():+5.1%}')
+      f'複回 {x.fk.sum() / (100 * len(x)):4.0%}  ｜検証期間 {len(xv):>5}頭 市場との差 {xv.top3.mean() - xv.exp.mean():+5.1%} HORSEとの差 {xv.top3.mean() - xv.h.mean():+5.1%}')
 
 
 P('\n[GP-1] 要素ごと（テスト期間｜検証期間）。市場との差＞0 なら人気より来る、HORSEとの差＞0 なら HORSE が低く見すぎ')
@@ -192,4 +192,17 @@ for col, nm in (('p2', '市場＋HORSE'), ('p3', '市場＋HORSE＋候補')):
     for th in (1.1, 1.2, 1.3):
         x = te[r_ >= th]
         if len(x) >= 200:
-            P(f'  {nm} が市場だけの{th:.1f}倍以上：{len(x)}頭 3着内 {x.top3.mean():.1%}（市場の見込み {x.p0.mean():.1%}） 複回 {x.fk.sum() / (100 * len(x)):.0f}%')
+            P(f'  {nm} が市場だけの{th:.1f}倍以上：{len(x)}頭 3着内 {x.top3.mean():.1%}（市場の見込み {x.p0.mean():.1%}） 複回 {x.fk.sum() / (100 * len(x)):.0%}')
+
+# 騎手×厩舎の組（GP-1 で両期間とも市場より来た）の回収と、月ごとの安定
+P('\n[GP-4] 騎手×厩舎のよく組む組（30回以上・3着内35%超）の月ごと（テスト期間）：3着内 − 市場の見込み、複回')
+x = te[(te.g_jt_n >= 30) & (te.g_jt_rate > 0.35)].copy(); x['mo'] = x.date.str[:6]
+pos = 0
+for mo, g in x.groupby('mo'):
+    d_ = g.top3.mean() - g.exp.mean(); pos += d_ > 0
+    P(f'  {mo} {len(g):>4}頭 {d_:+5.1%} 複回 {g.fk.sum() / (100 * len(g)):.0%}')
+P(f'  市場より来た月 {pos}/{x.mo.nunique()}。最高払戻を除いた複回 {(x.fk.sum() - x.fk.max()) / (100 * (len(x) - 1)):.0%}')
+for lo, hi, lab in ((1, 3, '1〜3番人気'), (4, 6, '4〜6番人気'), (7, 99, '7番人気以下')):
+    g = x[x.pr.between(lo, hi)]
+    if len(g) >= 50:
+        P(f'  {lab} {len(g)}頭 3着内 {g.top3.mean():.1%}（市場 {g.exp.mean():.1%}） 複回 {g.fk.sum() / (100 * len(g)):.0%}')
