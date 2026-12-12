@@ -172,7 +172,7 @@ def fit(cs):
 
 res = {}
 for nm, cs in (('HORSE（今）', cols), ('HORSE＋候補の要素', cols + G), ('市場だけ', ['lmkt', 'field']), ('市場＋候補の要素', ['lmkt', 'field'] + G),
-               ('市場＋HORSE', ['lmkt', 'field'] + cols), ('市場＋HORSE＋候補の要素', ['lmkt', 'field'] + cols + G)):
+               ('市場＋HORSE', ['lmkt'] + cols), ('市場＋HORSE＋候補の要素', ['lmkt'] + cols + G)):
     mm, p = fit(cs); res[nm] = (mm, p, cs)
     P(f'  {nm:<22} AUC {roc_auc_score(te.top3, p):.4f}  logloss {log_loss(te.top3, np.clip(p, 1e-6, 1 - 1e-6)):.4f}')
 for nm in ('HORSE＋候補の要素', '市場＋候補の要素'):
