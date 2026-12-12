@@ -517,25 +517,79 @@ except Exception as e:  # noqa
 
 # ---------- 中央 ----------
 try:
-    top = jra.decode(get('https://www.jra.go.jp/JRADB/accessD.html', b'cname=pw01dli00/F3'))
-    # 今日が開催日でなければ、出馬表が出ている一番近い開催日（例：金曜なら翌日の土曜）を出す
-    alld = sorted({c[-11:-3] for c in jra.cnames(top, 'pw01drl') if c[-11:-3] >= day})
+    # 2026-12-12：JRA公式が Actions からのアクセスを 403（Akamai）で拒否するようになった（12/8〜）。回避はせず、拒否されたら netkeiba から出馬表を作る
+    # 拒否されている間は JRA に何度も行かない：拒否を記録し、1日1回（9時台）だけ確かめる
+    USE_NK = False; _blk = 'chuolast/jra_block.json'
+    try:
+        _b = json.load(open(_blk))
+    except Exception:  # noqa
+        _b = {}
+    if _b.get('day') and not (now.hour == 9 and _b.get('checked') != now.strftime('%Y%m%d')):
+        USE_NK = True; top = ''
+    else:
+        try:
+            top = jra.decode(get('https://www.jra.go.jp/JRADB/accessD.html', b'cname=pw01dli00/F3'))
+            if _b:
+                os.remove(_blk)
+        except urllib.error.HTTPError as e:
+            if e.code != 403:
+                raise
+            USE_NK = True; top = ''
+            os.makedirs('chuolast', exist_ok=True)
+            json.dump({'day': _b.get('day') or now.strftime('%Y%m%d'), 'checked': now.strftime('%Y%m%d')}, open(_blk, 'w'))
+            print('JRA 403 → netkeiba から中央の出馬表を作る')
+    if USE_NK:
+        from keiba import nk_jra
+        _tom0 = (datetime.date(int(day[:4]), int(day[4:6]), int(day[6:])) + datetime.timedelta(days=1)).strftime('%Y%m%d')
+        nkids = {}
+        for dd_ in ([day] + ([_tom0] if now.hour >= 17 and not NEXT else [])):
+            ii = nk_jra.race_ids(get(f'https://race.netkeiba.com/top/race_list_sub.html?kaisai_date={dd_}').decode('utf-8', 'replace'))
+            if ii:
+                nkids[dd_] = ii
+        alld = sorted(nkids)
+    else:
+        # 今日が開催日でなければ、出馬表が出ている一番近い開催日（例：金曜なら翌日の土曜）を出す
+        alld = sorted({c[-11:-3] for c in jra.cnames(top, 'pw01drl') if c[-11:-3] >= day})
+    if USE_NK and not alld:
+        raise StopIteration('今日の中央開催なし（JRA公式に入れないため netkeiba で確認）。開催の前日17時ごろから出馬表を表示')
     cday = alld[0] if alld else day
     out['chuo_date'] = cday
     # 開催日でない日（平日）は出馬表を取りに行かない。前日の17時以降と、翌日分（NEXT）のときだけ取る（2026-12-05 オーナー指摘：平日に何度も取りに行かない）
     _tom = (datetime.date(int(day[:4]), int(day[4:6]), int(day[6:])) + datetime.timedelta(days=1)).strftime('%Y%m%d')
     if alld and cday > day and not (NEXT or (cday == _tom and now.hour >= 17)):
         raise StopIteration(f'次の中央開催は {int(cday[4:6])}/{int(cday[6:])}。前日の17時ごろから出馬表を表示')
-    lists = [c for c in jra.cnames(top, 'pw01drl') if c[-11:-3] == cday]
+    lists = [c for c in jra.cnames(top, 'pw01drl') if c[-11:-3] == cday] if not USE_NK else []
     races = []
     cards = {}
+    dlist = []
     for c in lists:
         h = jra.decode(get('https://www.jra.go.jp/JRADB/accessD.html', ('cname=' + c).encode()))
         for rc in jra.cnames(h, 'pw01dde'):
             if rc[-11:-3] != cday:
                 continue
             d = jra.parse_card(jra.decode(get('https://www.jra.go.jp/JRADB/accessD.html', ('cname=' + rc).encode())))
-            d.update(jra.race_key(rc)); score_race(d)
+            d.update(jra.race_key(rc)); dlist.append(d)
+    if USE_NK:
+        _hj = []
+        for fn in sorted(os.listdir('jradata/races'))[-6:] if os.path.isdir('jradata/races') else []:
+            _hj += [json.loads(l) for l in open(f'jradata/races/{fn}')]
+        _tf, _jf = nk_jra.trainer_map(_hj), nk_jra.jockey_map(_hj)
+        _ped = json.load(open('peddata/ped.json')) if os.path.exists('peddata/ped.json') else {}
+        for rid in nkids.get(cday, []):
+            try:
+                oj = {} if NEXT else json.loads(get(f'https://race.netkeiba.com/api/api_get_jra_odds.html?race_id={rid}&type=1&action=update'))
+                d = nk_jra.parse(nk.decode(get(f'https://race.netkeiba.com/race/shutuba.html?race_id={rid}')), rid, cday, oj, _tf, _jf)
+            except Exception as e:  # noqa
+                print('nk jra ERR', rid, e); continue
+            for x in d['runners']:
+                p_ = _ped.get(x.get('horse_id') or '')
+                if p_:
+                    x['sire'], x['damsire'] = p_[0] or '', p_[2] or ''
+            dlist.append(d)
+        out['notes']['chuo_src'] = 'JRA公式が 12/8 ごろからこちらの取得サーバーを拒否（403）しているため、中央の出馬表・オッズは netkeiba から取得。近走（暫定指数・海外/地方の目印）は出ない'
+    for d in dlist:
+        if True:
+            score_race(d)
             cards[f"{d['place']}{d['rno']:02d}{cday}"] = d
             races.append({k: d.get(k) for k in ('place_name', 'rno', 'race_name', 'grade', 'post_time', 'surface', 'distance', 'going_turf', 'going_dirt', 'weather')} |
                          {'going': d.get('going_turf') if d.get('surface') == '芝' else (d.get('going_dirt') or d.get('going_turf')),
@@ -764,8 +818,8 @@ try:
     except Exception as e:  # noqa
         print('jpos ERR', e)
     try:
-        if NEXT or cday > now.strftime('%Y%m%d'):
-            raise StopIteration  # まだ走っていない日は結果を取りに行かない
+        if NEXT or cday > now.strftime('%Y%m%d') or USE_NK:
+            raise StopIteration  # まだ走っていない日は結果を取りに行かない（JRA に拒否されている間も行かない）
         st = jra.decode(get('https://www.jra.go.jp/JRADB/accessS.html', b'cname=pw01sli00/AF'))
         for c in [c for c in jra.cnames(st, 'pw01srl') if c[-11:-3] == cday]:
             h = jra.decode(get('https://www.jra.go.jp/JRADB/accessS.html', ('cname=' + c).encode()))
