@@ -116,7 +116,7 @@ jobs:
           git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com commit -q -m site
           git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" site
       - name: 土日・祝日は中央の締切前オッズ記録が動いているか確認し、止まっていれば起動（定時実行が来ないことがあるため）
-        if: always()
+        if: false  # 2026-12-12 collect_jra 停止
         run: |
           H=$(TZ=Asia/Tokyo date +%H)
           C=$(python3 -c "import json;print(len(json.load(open('appout/app.json'))['modes'].get('chuo') or []))" 2>/dev/null || echo 0)

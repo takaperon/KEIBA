@@ -1,0 +1,40 @@
+name: backfill_jra_nk
+# 中央の結果を db.netkeiba から補う（2026-12-12：JRA公式が 403）。netkeiba 由来なのでキャッシュ（jra-nk-）にだけ置く
+on:
+  schedule:
+    - cron: '17 12 * * *'
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/backfill_jra_nk.py', '.github/workflows/backfill_jra_nk.yml']
+permissions:
+  contents: read
+concurrency:
+  group: backfill_jra_nk
+  cancel-in-progress: false
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q origin data && mkdir -p jradata && git --work-tree=jradata checkout origin/data -- races && git reset -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: jranku
+          key: jra-nk-none
+          restore-keys: jra-nk-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q beautifulsoup4 lxml
+      - name: 突き合わせ（JRA公式の記録がある 11/15 の数レース）
+        if: github.event_name == 'push'
+        run: python3 scripts/backfill_jra_nk.py --data jranku --check 20261115 | tail -60
+      - run: python3 scripts/backfill_jra_nk.py --data jranku --start 20261116 --max-minutes 70
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: jranku
+          key: jra-nk-${{ github.run_id }}-${{ github.run_attempt }}

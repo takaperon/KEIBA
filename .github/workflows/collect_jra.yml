@@ -1,10 +1,7 @@
 name: collect_jra
 # 中央の締切前オッズを記録（土日・祝日。開催が無ければすぐ終わる）。開催中は自分で次の回を起動
+# 2026-12-12 停止：JRA公式が 12/8 ごろから Actions を 403 で拒否。締切前オッズの連続取得がリクエストの大半なので止める（拒否が解けても再開しない）
 on:
-  schedule:
-    - cron: '20 0 * * *'
-    - cron: '0 1 * * *'
-    - cron: '0 3 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   c:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
