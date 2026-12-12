@@ -1,0 +1,115 @@
+{
+ "by_day": {
+  "20261117": {
+   "snapshots": 162,
+   "races": 28
+  },
+  "20261118": {
+   "snapshots": 129,
+   "races": 18
+  },
+  "20261119": {
+   "snapshots": 178,
+   "races": 24
+  },
+  "20261120": {
+   "snapshots": 183,
+   "races": 25
+  },
+  "20261121": {
+   "snapshots": 184,
+   "races": 23
+  },
+  "20261122": {
+   "snapshots": 268,
+   "races": 34
+  },
+  "20261123": {
+   "snapshots": 255,
+   "races": 33
+  },
+  "20261124": {
+   "snapshots": 288,
+   "races": 36
+  },
+  "20261125": {
+   "snapshots": 276,
+   "races": 35
+  },
+  "20261126": {
+   "snapshots": 384,
+   "races": 48
+  },
+  "20261127": {
+   "snapshots": 288,
+   "races": 36
+  },
+  "20261128": {
+   "snapshots": 192,
+   "races": 24
+  },
+  "20261129": {
+   "snapshots": 323,
+   "races": 41
+  },
+  "20261130": {
+   "snapshots": 280,
+   "races": 35
+  },
+  "20261201": {
+   "snapshots": 41,
+   "races": 6
+  },
+  "20261202": {
+   "snapshots": 288,
+   "races": 36
+  },
+  "20261203": {
+   "snapshots": 288,
+   "races": 36
+  },
+  "20261204": {
+   "snapshots": 288,
+   "races": 36
+  },
+  "20261205": {
+   "snapshots": 192,
+   "races": 24
+  },
+  "20261206": {
+   "snapshots": 184,
+   "races": 23
+  },
+  "20261207": {
+   "snapshots": 384,
+   "races": 48
+  },
+  "20261208": {
+   "snapshots": 328,
+   "races": 42
+  },
+  "20261209": {
+   "snapshots": 381,
+   "races": 48
+  },
+  "20261210": {
+   "snapshots": 288,
+   "races": 36
+  },
+  "20261211": {
+   "snapshots": 376,
+   "races": 47
+  },
+  "20261212": {
+   "snapshots": 1,
+   "races": 1
+  }
+ },
+ "last_run": {
+  "day": "20261212",
+  "races": 0,
+  "snapshots_this_run": 0,
+  "errors": 12,
+  "ended": "2026-12-12 19:29"
+ }
+}
