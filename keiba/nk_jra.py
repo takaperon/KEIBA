@@ -10,18 +10,29 @@ REGION = ('美浦', '栗東', '地方', '海外')
 
 def trainer_map(hist):
     """JRA公式の調教師名（『和田 勇介』）を netkeiba の短い表記（『和田』『和田勇』）から引く表"""
-    full = {h.get('trainer') for r in hist for h in r['runners'] if h.get('trainer')}
+    full = {h.get('trainer') for r in hist for h in r['runners'] if h.get('trainer') and r.get('src') != 'netkeiba'}
     return sorted(full)
 
 
+def sexage(s):
+    s = unicodedata.normalize('NFKC', s or '')
+    return re.sub(r'^セ', 'せん', s)
+
+
 def match_trainer(short, fulls):
-    s = re.sub(r'\s', '', short or '')
+    s = re.sub(r'[\s▲△☆◇★]', '', unicodedata.normalize('NFKC', short or ''))
+    if fulls and s in fulls:
+        return s
+    c0 = [f for f in fulls if re.sub(r'[\s▲△☆◇★]', '', f).startswith(s)] if re.match(r'^[A-Z]\.', s) else []
+    if len(c0) == 1:
+        return c0[0]
+    s = re.sub(r'^[A-Z]\.', '', s)
     for p in REGION:
         if s.startswith(p):
             s = s[len(p):]
     if not s:
         return None
-    c = [f for f in fulls if re.sub(r'^[A-Z]\.', '', re.sub(r'\s', '', f)).startswith(s)]
+    c = [f for f in fulls if re.sub(r'^[A-Z]\.', '', re.sub(r'[\s▲△☆◇★]', '', f)).startswith(s)]
     if len(c) > 1:
         c2 = [f for f in c if f.split(' ')[0] == s]
         c = c2 if len(c2) == 1 else c
@@ -33,7 +44,7 @@ def race_ids(html, day=None):
 
 
 def jockey_map(hist):
-    return sorted({h.get('jockey') for r in hist for h in r['runners'] if h.get('jockey')})
+    return sorted({re.sub(r'^[▲△☆◇★]\s*', '', h['jockey']) for r in hist for h in r['runners'] if h.get('jockey') and r.get('src') != 'netkeiba'})
 
 
 def parse(html, rid, date, odds_json=None, fulls=(), jfulls=()):
@@ -85,7 +96,7 @@ def parse(html, rid, date, odds_json=None, fulls=(), jfulls=()):
         rows.append({'num': num, 'waku': tx(waku), 'horse': tx(tr.select_one('.HorseName')) or tx(a), 'horse_id': hid,
                      'odds': odds, 'pop': pop, 'sire': '', 'damsire': '',
                      'trainer': match_trainer(tx(tr.find('td', class_='Trainer')), fulls) or tx(tr.find('td', class_='Trainer')),
-                     'sexage': tx(tr.find('td', class_='Barei')), 'kg': kg, 'jockey': match_trainer(tx(tr.find('td', class_='Jockey')), jfulls) or tx(tr.find('td', class_='Jockey')),
+                     'sexage': sexage(tx(tr.find('td', class_='Barei'))), 'kg': kg, 'jockey': match_trainer(tx(tr.find('td', class_='Jockey')), jfulls) or tx(tr.find('td', class_='Jockey')),
                      'hw': int(hw.group(1)) if hw else None, 'hw_diff': int(hw.group(2)) if hw else None,
                      'cancel': cancel, 'past': []})
     d['runners'] = [r for r in rows if not r['cancel']]

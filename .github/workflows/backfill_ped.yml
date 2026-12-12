@@ -32,6 +32,13 @@ jobs:
           key: banei-data-none
           restore-keys: banei-data-
       - run: git fetch -q origin data && mkdir -p jradata && git --work-tree=jradata checkout origin/data -- races && git reset -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: jranku
+          key: jra-nk-none
+          restore-keys: jra-nk-
+      - name: 中央の 11/16 以降の結果（netkeiba 由来・キャッシュ）を jradata に足す
+        run: cp jranku/races/nk_*.jsonl jradata/races/ 2>/dev/null || true
       - run: pip install -q beautifulsoup4 lxml
       - name: collect (JST 21:30〜翌7:30 の間だけ。定時実行が遅れて昼にずれ込んだら、レースのデータ取得と重ならないよう止める)
         run: |

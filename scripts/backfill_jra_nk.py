@@ -48,7 +48,7 @@ def convert(html, rid, date, tf, jf):
             continue
         odds[str(h['num'])] = {'tan': h.get('tan')}
         runners.append({'pos': h['pos'], 'pos_text': h['pos_text'], 'waku': h['waku'], 'num': h['num'], 'horse': h['horse'], 'horse_id': h['horse_id'],
-                        'sexage': h['sexage'], 'kg': h['kg'],
+                        'sexage': nk_jra.sexage(h['sexage']), 'kg': h['kg'],
                         'jockey': nk_jra.match_trainer(h.get('jockey'), jf) or h.get('jockey'), 'jockey_id': None,
                         'time': h['time'], 'margin': h['margin'], 'corners': h['corners'], 'last3f': h['last3f'], 'hw': h['hw'], 'hw_diff': h['hw_diff'],
                         'trainer': nk_jra.match_trainer(re.sub(r'\[.*?\]', '', h.get('trainer') or ''), tf) or h.get('trainer'), 'trainer_id': None,
@@ -70,7 +70,7 @@ def main():
     sp = f'{a.data}/state.json'
     st = json.load(open(sp)) if os.path.exists(sp) else {'dates_done': [], 'errors': []}
     hist = []
-    for fn in sorted(os.listdir(a.jra)):
+    for fn in [f for f in sorted(os.listdir(a.jra)) if not f.startswith('nk_')]:
         hist += [json.loads(l) for l in open(f'{a.jra}/{fn}')]
     tf, jf = nk_jra.trainer_map(hist), nk_jra.jockey_map(hist)
     if a.check:
@@ -140,6 +140,9 @@ def main():
         rs = {}
         for l in open(f'{a.data}/races/{fn}'):
             x = json.loads(l); rs[x['id']] = x
+            for h in x['runners']:  # 2026-12-12 突き合わせで見つかった表記の違い（セ→せん、Ｃ．デム→C.デムーロ）を直す
+                h['sexage'] = nk_jra.sexage(h.get('sexage'))
+                h['jockey'] = nk_jra.match_trainer(h.get('jockey'), jf) or h.get('jockey')
         with open(f'{a.data}/races/{fn}', 'w') as f:
             for x in rs.values():
                 f.write(json.dumps(x, ensure_ascii=False) + '\n')

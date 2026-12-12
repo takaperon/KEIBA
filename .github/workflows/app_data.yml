@@ -74,6 +74,13 @@ jobs:
           key: ped-data-none
           restore-keys: ped-data-
       - run: git fetch -q origin data && mkdir -p jradata && git --work-tree=jradata checkout origin/data -- races && git reset -q
+      - uses: actions/cache/restore@v4
+        with:
+          path: jranku
+          key: jra-nk-none
+          restore-keys: jra-nk-
+      - name: 中央の 11/16 以降の結果（netkeiba 由来・キャッシュ）を jradata に足す
+        run: cp jranku/races/nk_*.jsonl jradata/races/ 2>/dev/null || true
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q numpy pandas scikit-learn lightgbm beautifulsoup4 lxml cryptography
