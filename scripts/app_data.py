@@ -607,6 +607,7 @@ try:
         spec = importlib.util.spec_from_file_location('jm', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jra_model.py'))
         JM = importlib.util.module_from_spec(spec); spec.loader.exec_module(JM)
         histj = [r for r in JM.load() if r['date'] < cday]
+        out['notes']['chuo_hist'] = f"中央の過去の結果：{histj[0]['date']}〜{max(r['date'] for r in histj)}（{len(histj)}レース、うち netkeiba から補った {sum(r.get('src') == 'netkeiba' for r in histj)}レース）" if histj else '中央の過去の結果なし'
         todayj = []
         for rr in races:
             d = cards.get(rr['id'])
