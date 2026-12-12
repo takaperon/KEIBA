@@ -1,0 +1,51 @@
+{
+ "errors": [],
+ "new_pages": {
+  "佐賀": 1
+ },
+ "zero_pages": [],
+ "by_src": {
+  "佐賀": {
+   "horses": 172,
+   "with_time": 143,
+   "days": 15,
+   "first": "20260410",
+   "last": "20261211"
+  },
+  "兵庫": {
+   "horses": 656,
+   "with_time": 656,
+   "days": 30,
+   "first": "20260525",
+   "last": "20261208"
+  },
+  "名古屋": {
+   "horses": 11,
+   "with_time": 11,
+   "days": 3,
+   "first": "20261113",
+   "last": "20261211"
+  },
+  "岩手": {
+   "horses": 1403,
+   "with_time": 1263,
+   "days": 107,
+   "first": "20220309",
+   "last": "20261120"
+  },
+  "笠松": {
+   "horses": 100,
+   "with_time": 94,
+   "days": 22,
+   "first": "20251203",
+   "last": "20261120"
+  },
+  "高知": {
+   "horses": 289,
+   "with_time": 277,
+   "days": 60,
+   "first": "20250524",
+   "last": "20261206"
+  }
+ }
+}
