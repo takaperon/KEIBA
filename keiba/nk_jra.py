@@ -101,3 +101,14 @@ def parse(html, rid, date, odds_json=None, fulls=(), jfulls=()):
                      'cancel': cancel, 'past': []})
     d['runners'] = [r for r in rows if not r['cancel']]
     return d
+
+
+def past_pedigree(html):
+    """馬柱ページ（shutuba_past）から 馬ID → (父, 母父)。新馬など血統データに無い馬のため（2026-12-13）"""
+    s = BeautifulSoup(html, 'lxml'); out = {}
+    for td in s.select('td.Horse_Info'):
+        a = td.select_one('.Horse02 a'); f = td.select_one('.Horse01'); mf = td.select_one('.Horse04')
+        m = re.search(r'/horse/(\w+)', a['href']) if a and a.get('href') else None
+        if m:
+            out[m.group(1)] = ((f.get_text(strip=True) if f else ''), re.sub(r'[()（）]', '', mf.get_text(strip=True)) if mf else '')
+    return out

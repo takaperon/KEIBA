@@ -33,6 +33,8 @@ jobs:
             H=$(TZ=Asia/Tokyo date +%-H)
             if [ $H -ge 8 ] && [ $H -lt 21 ] && [ "$(busy collect_nar.yml)" = "0" ]; then kick collect_nar.yml; fi
             if [ $H -ge 7 ] && [ $H -lt 23 ] && [ "$(busy app_data.yml)" = "0" ] && [ "$(age app_data.yml)" -ge 55 ]; then kick app_data.yml; fi
+            # 中央の前日までの結果（netkeiba）を朝10時台に1回（定時実行が来ないことがある：2026-12-13）
+            if [ $H -eq 10 ] && [ "$(busy backfill_jra_nk.yml)" = "0" ] && [ "$(age backfill_jra_nk.yml)" -ge 600 ]; then kick backfill_jra_nk.yml; fi
             sleep 600
           done
       - name: 自分を起こし直す

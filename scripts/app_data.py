@@ -585,6 +585,14 @@ try:
                 p_ = _ped.get(x.get('horse_id') or '')
                 if p_:
                     x['sire'], x['damsire'] = p_[0] or '', p_[2] or ''
+            if any(not x['sire'] for x in d['runners']):  # 新馬など血統データに無い馬 → 馬柱ページから（そのレースだけ1回）
+                try:
+                    pp_ = nk_jra.past_pedigree(nk.decode(get(f'https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}')))
+                    for x in d['runners']:
+                        if not x['sire'] and x.get('horse_id') in pp_:
+                            x['sire'], x['damsire'] = pp_[x['horse_id']]
+                except Exception as e:  # noqa
+                    print('nk past ERR', rid, e)
             dlist.append(d)
         out['notes']['chuo_src'] = 'JRA公式が 12/8 ごろからこちらの取得サーバーを拒否（403）しているため、中央の出馬表・オッズは netkeiba から取得。近走（暫定指数・海外/地方の目印）は出ない'
     for d in dlist:
