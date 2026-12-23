@@ -317,6 +317,15 @@ try:
             out['notes']['chiho_pm'] = f'血統印：得意条件 {len(good)}組から（血統データ {len(pedj)}頭分・収集途中）。印のある馬 {np_}頭'
     except Exception as e:  # noqa
         out['notes']['chiho_pm'] = '血統印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
+    # 父の、今日の馬場での複勝率（2026-12-23）
+    try:
+        from keiba import ped_mark as PMK
+        pedj = json.load(open('peddata/ped.json'))
+        SG = PMK.sire_going([r for r in hist if r['place'] != '65'], pedj, day)
+        ns_ = sum(PMK.sire_going_put(SG, rr) for rr in races)
+        print('父の馬場別 地方：馬場発表', sum('sg_g' in rr for rr in races), '/', len(races), 'R 数字あり', ns_, '/', sum(len(rr['runners']) for rr in races), '頭')
+    except Exception as e:  # noqa
+        print('sire_going chiho ERR', repr(e)[:200])
     # 馬自身の得意条件の印（AM 2026-11-30）：馬場・距離・競馬場
     try:
         from keiba import apt as APT
@@ -788,6 +797,13 @@ try:
             out['notes']['chuo_pm'] = f'血統印（中央は◎のみ）：得意条件 {len(jgood)}組から。◎ {nj}頭'
     except Exception as e:  # noqa
         out['notes']['chuo_pm'] = '血統印を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
+    # 父の、その日の馬場での複勝率（2026-12-23）
+    try:
+        SG = PMK.sire_going(jh.values(), pedj, cday)
+        ns_ = sum(PMK.sire_going_put(SG, rr) for rr in races)
+        print('父の馬場別 中央：馬場発表', sum('sg_g' in rr for rr in races), '/', len(races), 'R 数字あり', ns_, '/', sum(len(rr['runners']) for rr in races), '頭')
+    except Exception as e:  # noqa
+        print('sire_going chuo ERR', repr(e)[:200])
     # 馬自身の得意条件の印（AM 2026-11-30）：中央は馬場だけ（距離・競馬場はテストで差が無かった）
     try:
         from keiba import apt as APT

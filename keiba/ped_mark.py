@@ -63,3 +63,39 @@ def mark(good, place, surface, distance, going, sire, damsire, place_name=None):
                 why.append(f'{who} {nm}：{label(a, v, place_name)} 3着内{g[1]:.0%}（全馬平均{g[2]:.0%}・{g[0]}走）')
                 s_ok |= who == '父'; m_ok |= who == '母父'
     return (2 if s_ok and m_ok else 1 if (s_ok or m_ok) else 0), why
+
+
+# ---- 父の馬場別 複勝率（2026-12-23 オーナー「その日の馬場の父の複勝率も出して」）。数字を見せるだけで、指数や印には使わない ----
+GO4 = {'良': '良', '稍': '稍重', '稍重': '稍重', '重': '重', '不': '不良', '不良': '不良'}
+
+
+def sire_going(races, ped, until):
+    """(芝ダ, 馬場4区分) ごとに、父 → [走, 3着内]。全馬平均は父名 None に入れる。until より前のレースだけ。取消・除外は数えない"""
+    c = collections.defaultdict(lambda: [0, 0])
+    for r in races:
+        g = GO4.get(r.get('going') or '')
+        if r['date'] >= until or not g or not r.get('surface'):
+            continue
+        for h in r['runners']:
+            t = h.get('pos_text') or ''
+            if not h.get('pos') and (not t or any(x in t for x in '取除')):
+                continue
+            t3 = 1 if h.get('pos') and h['pos'] <= 3 else 0
+            p = ped.get(h.get('horse_id') or '')
+            for nm in {None, (p[0] if p else None) or None}:
+                x = c[(r['surface'], g, nm)]; x[0] += 1; x[1] += t3
+    return dict(c)
+
+
+def sire_going_put(SG, rr):
+    """レース rr に sg_g（馬場）・sg_b（全馬平均%）、各馬に sg=[複勝率%, 走数] を付ける。付いた頭数を返す"""
+    s, g = rr.get('surface'), GO4.get(rr.get('going') or '')
+    b = SG.get((s, g, None))
+    if not g or not b:
+        return 0
+    rr['sg_g'] = f"{s}・{g}"; rr['sg_b'] = round(100 * b[1] / b[0], 1); n = 0
+    for h in rr['runners']:
+        if h.get('sire'):
+            x = SG.get((s, g, h['sire'])) or [0, 0]
+            h['sg'] = [round(100 * x[1] / x[0], 1) if x[0] else None, x[0]]; n += x[0] > 0
+    return n
