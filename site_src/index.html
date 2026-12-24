@@ -75,6 +75,7 @@ tr.mvA{background:linear-gradient(90deg,rgba(255,77,141,.28),transparent 85%)}tr
 .pt tr.hl{background:rgba(124,140,255,.14)}.pt tr.few{color:var(--mut)}.pt th{font-size:10.5px}
 .ph{font-weight:800;margin:14px 0 2px;font-size:14px}
 .lv{color:var(--neo);font-size:11px}.dn{color:var(--hot)}.upx{color:#6fa8ff}
+.pp{display:inline-block;font-size:10px;font-weight:800;border:1px solid var(--hot);color:var(--hot);border-radius:4px;padding:0 4px;margin-left:3px;vertical-align:1px;white-space:nowrap}.pp.on{background:var(--hot);color:#fff}
 .nj{display:inline-block;font-size:10px;font-weight:800;color:#fff;background:#b45309;border-radius:4px;padding:0 4px;margin-left:3px;vertical-align:1px}
 </style></head><body>
 <header><div class="top"><h1>KEIBA</h1><button id="pb" onclick="openPed({})" style="margin-left:auto;margin-right:6px;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 10px;font-weight:800">血統</button><button id="nx" onclick="swDay()" style="display:none;white-space:nowrap;margin-right:6px;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 10px;font-weight:800"></button><button id="rf" onclick="refresh()" style="margin-right:8px;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 12px;font-weight:800">↻ 更新</button><div class="sw"><button id="bc" class="c" onclick="setM('chuo')">中央</button><button id="bn" class="n" onclick="setM('chiho')">地方</button></div></div>
@@ -113,7 +114,7 @@ function render(){
   if(!ps.length){rn.innerHTML='';main.innerHTML=note()+`<div class="empty">${mode==='chuo'?'中央':'地方'}は今日の開催がありません</div>`;return}
   rn.innerHTML=R().filter(r=>r.place_name===place).map(r=>`<button class="${r.rno===rno?'on':''} ${done(r)?'done':''}" onclick="rno=${r.rno};LIVE={};VIEW='race';render();scrollTo(0,0)">${r.rno}R</button>`).join('');
   const r=R().find(x=>x.place_name===place&&x.rno===rno);
-  main.innerHTML=note()+(r?race(r):'');
+  main.innerHTML=note()+(mode==='chiho'?paperSum():'')+(r?race(r):'');
 }
 const esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function note(){const nx=D.next?'<b>翌日の出走表</b>（前日の夜に作ったもの。馬体重と当日のオッズはまだ無い。地方は単勝オッズも無し。当日の朝からは「今日」で見てください）<br>':'';const cd=mode==='chuo'&&D.chuo_date&&D.chuo_date!==D.date?`<b>出馬表は ${+D.chuo_date.slice(4,6)}/${+D.chuo_date.slice(6)}（${'日月火水木金土'[new Date(+D.chuo_date.slice(0,4),+D.chuo_date.slice(4,6)-1,+D.chuo_date.slice(6)).getDay()]}）の分</b>（オッズは発売が始まってから）<br>`:'';const n=cd+(D.notes[mode]||'')+(D.notes[mode+'_ext']?'<br>'+D.notes[mode+'_ext']:'')+(mode==='chiho'&&D.notes.chiho_noken?'<br>'+D.notes.chiho_noken:'')+(mode==='chiho'&&D.notes.chiho_banei?'<br>'+D.notes.chiho_banei:'')+(D.notes[mode+'_pm']?'<br>'+D.notes[mode+'_pm']:'')+(D.notes[mode+'_apt']?'<br>'+D.notes[mode+'_apt']:'');const e=D.notes[mode+'_error'];return `<div class="warn">${nx}${n}${e?'<br>取得エラー：'+esc(e):''}</div>`}
@@ -129,7 +130,7 @@ function raceIdx(r){const isN=mode==='chiho',ext=!!r.has_ext,s2=r.runners.some(h
   const head=`<tr>${H('num','番','l')}${H('score','HORSE')}${ext?H('ext','外部'):''}${s2?H('s2','合成'):''}${H('pm','血統')}${H('sg','父'+sgG(r))}<th>適性</th>${H('odds','単勝','sep')}</tr>`;
   const v=(x,rk)=>`<td class="v ${rk&&rk<=3?'r'+rk:''}">${x??'-'}${rk?`<sup>${rk}</sup>`:''}</td>`;
   const rows=sorted(r.runners).map(h=>{const a=rs(h),b=re(h);
-    return `<tr class="${h.cancel?'cx':''}"><td class="l" rowspan="2"><span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'};min-width:20px;font-size:12px">${h.num}</span></td><td class="l nm" colspan="${5+ext+s2}" style="border:0;padding-bottom:0">${h.pos!=null?`<span class="ps ${h.pos<=3?'p'+h.pos:''}" style="width:18px;height:18px;font-size:11px">${h.pos}</span> `:''}${esc(h.horse)}${noj(h)}</td></tr><tr class="${h.cancel?'cx':''}">
+    return `<tr class="${h.cancel?'cx':''}"><td class="l" rowspan="2"><span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'};min-width:20px;font-size:12px">${h.num}</span></td><td class="l nm" colspan="${5+ext+s2}" style="border:0;padding-bottom:0">${h.pos!=null?`<span class="ps ${h.pos<=3?'p'+h.pos:''}" style="width:18px;height:18px;font-size:11px">${h.pos}</span> `:''}${esc(h.horse)}${noj(h)}${ppk(r,h)}</td></tr><tr class="${h.cancel?'cx':''}">
     ${v(h.score,a)}${ext?v(h.ext,b).replace('</td>',h.ext_mk?`<span class="sub"> ${h.ext_mk}</span></td>`:'</td>'):''}${s2?v(h.score2,r2(h)):''}<td style="text-align:center">${pmCell(h,true)}</td><td style="text-align:center">${sgCell(h,r)}</td><td style="text-align:center;font-size:11px">${aptCell(h,true).replace('white-space:nowrap','white-space:nowrap;font-size:10.5px')}</td><td class="sep">${h.final_tan??h.odds??'-'}</td></tr>`}).join('');
   return `<table class="ix">${cols}${head}${rows}</table><div class="lg">数字の右上の小さい数字＝そのレースでの順位（1〜3位は色付き）。サイトごとの外部指数（水・か・ナ）は「1頭ずつ」かPCの表に出ます。HORSE＝オッズを使わない独自指数（SCORE）。${isN?'外部＝水分ボンバー2割・かよちん8割（各レース内の偏差値。競馬ナビは混ぜずナの列だけ）。':'外部＝デイリーのスピード指数（レース内偏差値）、右の記号は本紙の印。'}血統＝今回の条件（距離・馬場・競馬場）で父・母父の3着内率が全馬平均より高い：◎両方・○片方（押すと理由。60走以上で全馬平均の1.3倍以上の条件だけ。検証では同じ人気の無印より3着内率が1〜2ポイント高い程度）。父＝父の産駒が今日と同じ馬場（芝ダ別・良/稍重/重/不良、全競馬場合計）で3着内に入った率。色付き＝全馬平均の1.2倍以上、薄い字＝30走未満。押すと走数と平均。馬場の発表前は空欄。合成＝HORSEに外部指数を足した指数（${isN?'地方：水分ボンバー・かよちん':'中央：デイリーSP・本紙の印'}。テストで3着以内の当たり具合がHORSEより上。ただし1位の単勝回収はHORSEより低め。外部指数がオッズを使っているかは不明）。</div>`}
 const WIDE=()=>innerWidth>=760;addEventListener('resize',()=>{if(VIEW==='race'&&D.date)render()});
@@ -139,7 +140,7 @@ function raceTable(r){const isN=mode==='chiho';const fin=r.runners.some(h=>h.pos
   const q=(h,o)=>`openPed(${JSON.stringify(Object.assign({race:rctx(r)},o)).replace(/"/g,'&quot;')})`;
   const rows=sorted(r.runners).map(h=>`<tr class="${h.cancel?'cx':''} ${mvs?mvc(h):''}">${fin?`<td class="l">${h.pos!=null?`<span class="ps ${h.pos<=3?'p'+h.pos:''}">${h.pos}</span>`:`<span class="pop">${h.pos_text||''}</span>`}</td>`:''}
     <td class="l"><span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'}">${h.num}</span></td>
-    <td class="l"><span class="nm">${esc(h.horse)}</span>${noj(h)} <span class="sub">${h.sexage||''} ${h.kg||''}${h.kg_diff?`(${h.kg_diff>0?'+':''}${h.kg_diff})`:''}${h.hw?` ${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?' 初出':''}</span>${isN&&h.noken_need?nkLine(h,r):''}</td>
+    <td class="l"><span class="nm">${esc(h.horse)}</span>${noj(h)}${ppk(r,h)} <span class="sub">${h.sexage||''} ${h.kg||''}${h.kg_diff?`(${h.kg_diff>0?'+':''}${h.kg_diff})`:''}${h.hw?` ${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?' 初出':''}</span>${isN&&h.noken_need?nkLine(h,r):''}</td>
     <td class="l">${esc(h.jockey||'')}</td>
     <td class="k">${h.final_tan??h.odds??'-'}${h.prev_odds&&h.prev_odds!==h.odds?` <span class="lv ${h.odds<h.prev_odds?'dn':'upx'}">${h.odds<h.prev_odds?'↓':'↑'}${h.prev_odds}</span>`:''}</td><td>${h.pop??''}${h.mkt_p!=null?` <span class="sub">${Math.round(h.mkt_p*100)}%</span>`:''}</td>
     <td class="k sep ${isTop(r,h)?'s1':''}">${h.score??'-'}</td>
@@ -165,7 +166,7 @@ function race(r){
     if(mvs&&h.mv10_2!=null)mt.push(sl('10→2分',pct(h.mv10_2),'mv '+(h.mv10_2>0.15?'up':''),h.mv60_2!=null?'1h前比'+pct(h.mv60_2):''));
     const posb=fin?(h.pos!=null?`<span class="ps ${h.pos<=3?'p'+h.pos:''}">${h.pos}</span>`:`<span class="pop">${h.pos_text||''}</span>`):'';
     return `<div class="hr ${h.cancel?'cx':''} ${mvs?mvc(h):''}">
-      <div class="l1">${posb}<span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'}">${h.num}</span><span class="nm">${esc(h.horse)}</span>${noj(h)}<span class="od">${live}${odds??'-'}<small>${h.pop?h.pop+'人気':''}</small></span></div>
+      <div class="l1">${posb}<span class="w" style="background:${WC[h.waku]||'#444'};color:${WT[h.waku]||'#fff'}">${h.num}</span><span class="nm">${esc(h.horse)}</span>${noj(h)}${ppk(r,h)}<span class="od">${live}${odds??'-'}<small>${h.pop?h.pop+'人気':''}</small></span></div>
       <div class="l2"><span>${esc(h.jockey||'')}　${h.sexage||''}　${h.kg||''}${h.kg_diff?`(${h.kg_diff>0?'+':''}${h.kg_diff})`:''}${h.hw?`　${h.hw}(${h.hw_diff>0?'+':''}${h.hw_diff})`:''}${isN&&h.runs===0?'　初出':''}</span><span>${h.mkt_p!=null?'市場'+Math.round(h.mkt_p*100)+'%':''}</span></div>
       ${pedLine(h,r)}
       ${mt.length?`<div class="mt">${mt.map(x=>`<span>${x}</span>`).join('')}</div>`:''}
@@ -200,6 +201,24 @@ function nkTable(r){const hs=r.runners.filter(h=>h.noken_need&&!h.cancel);if(!hs
 function tsec(t){if(!t)return null;let m=t.match(/^(\d+)[.:,](\d{2})\.(\d)$/);if(m)return +m[1]*60+ +m[2]+ +m[3]/10;m=t.match(/^(\d{2})\.(\d)$/);return m?+m[1]+ +m[2]/10:null}
 function isTop(r,h){const m=Math.max(...r.runners.map(x=>x.score??-1e9));return h.score!=null&&h.score===m}
 
+
+// ---- 仮想購入（2026-12-24 オーナー「アプリに出す」）：水分ボンバーの順位が締切2分前の人気より6以上上・2分前の単勝15〜100倍。1頭100円の単勝。お金は使わない ----
+function ppCand(r){if(r.banei)return {};const run=r.runners.filter(h=>!h.cancel&&h.odds>0&&h.pop);const v=run.filter(h=>h.ext_sbo!=null);
+  if(!run.length||v.length<0.8*run.length)return {};const o={};
+  for(const h of v){const rk=1+v.filter(x=>x.ext_sbo>h.ext_sbo).length,g=h.pop-rk;if(g>=6&&h.odds>=15&&h.odds<100)o[h.num]={rk,g}}return o}
+function ppk(r,h){if(mode!=='chiho'||!r)return '';
+  if(h.paper)return `<span class="pp on" onclick="event.stopPropagation();alert('仮想購入（お金は使わない記録）：単勝100円\\n締切2分前 ${h.paper.o2}倍・${h.paper.p2}番人気／水分ボンバー${h.paper.rank}位（人気より${h.paper.p2-h.paper.rank}上）')">仮買</span>`;
+  if(r.paper_done||done(r)||D.next)return '';const c=ppCand(r)[h.num];
+  return c?`<span class="pp" onclick="event.stopPropagation();alert('今のオッズ・人気なら仮想購入の条件に入る馬：水分ボンバー${c.rk}位・${h.pop}番人気（${c.g}上）・単勝${h.odds}倍。\\n買うかどうかは締切2分前のオッズと人気で決まる（↻で更新）')">仮候補</span>`:''}
+function paperSum(){if(D.next||VIEW!=='race')return '';const P=D.paper;let n=0,hit=0,ret=0,pend=0;
+  for(const r of R())for(const h of r.runners){if(!h.paper||h.cancel)continue;if(h.pos==null){pend++;continue}n++;
+    if(h.pos===1){hit++;const w=((r.payouts||{})['単勝'])||[];const x=w.find(y=>String(y.combo).trim()===String(h.num));ret+=x?Number(String(x.yen).replace(/[^0-9.]/g,'')):Math.round((h.final_tan||h.odds||0)*100)}}
+  if(!P&&!n&&!pend)return '';
+  const tn=(P?P.bets:0)+n,th=(P?P.hits:0)+hit,tr=(P?P.return:0)+ret,pf=tr-tn*100;const st=P&&P.days&&P.days.length?md(P.days[0]):'12/24';
+  return `<div class="card" style="padding:10px 14px"><div class="rh"><b>仮想購入（水分ボンバーの穴馬）</b><span class="sub">お金は使わない記録</span></div>
+  <div class="meta" style="color:var(--tx)">${st}〜　<b>${tn}頭</b>　的中 <b>${th}</b>　回収率 <b>${tn?Math.round(tr/tn)+'%':'-'}</b>　収支 <b class="${pf>=0?'':'dn'}">${pf>=0?'+':''}${pf.toLocaleString()}円</b></div>
+  <div class="meta">今日：${n+pend}頭（的中${hit}${pend?`・結果待ち${pend}`:''}）${P&&P.pending?`　前日までの突き合わせ待ち ${P.pending}頭`:''}</div>
+  <div class="lg">条件：水分ボンバーの順位が締切2分前の人気より6以上上、2分前の単勝15〜100倍。1頭100円の単勝。<span class="pp on">仮買</span>＝2分前に決まった買い目　<span class="pp">仮候補</span>＝今のオッズ・人気なら条件に入る馬（まだ決まっていない）。過去の検証では後半1年で112%（2,513頭）。</div></div>`}
 // ---- 血統成績（父・母父・父×母父 の条件別成績） ----
 const PD={};let PQ={s:'',m:'',race:null};
 function rctx(r){return {place:r.place_name,surface:r.surface,distance:r.distance,turn:r.turn||null,going:r.going||null,label:`${r.place_name}${r.rno}R ${r.surface||''}${r.distance||''}m`}}

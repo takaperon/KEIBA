@@ -160,6 +160,25 @@ try:
             h['mv10_2'] = round(h['o2'] / h['o10'] - 1, 3) if h['o2'] and h['o10'] else None
             h['mv30_2'] = round(h['o2'] / h['o30'] - 1, 3) if h['o2'] and h['o30'] else None
         rr['has_moves'] = any(h['mv10_2'] is not None for h in rr['runners'])
+    # 仮想購入（2026-12-24 オーナー「アプリに出す」）：締切2分前に collect_nar が決めた買い目と、これまでの成績（今日の分は画面で数える）
+    try:
+        import importlib.util as _iu
+        _sp = _iu.spec_from_file_location('paper_nar', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paper_nar.py'))
+        _pn = _iu.module_from_spec(_sp); _sp.loader.exec_module(_pn)
+        _dec = {} if NEXT else _pn.decisions('oddsdata', day)
+        _np = 0
+        for rr in races:
+            d_ = _dec.get(rr['id'])
+            rr['paper_done'] = bool(d_)
+            pk = {p['num']: p for p in (d_ or {}).get('picks', [])}
+            for h in rr['runners']:
+                if h['num'] in pk:
+                    h['paper'] = {'o2': pk[h['num']]['o2'], 'p2': pk[h['num']]['p2'], 'rank': pk[h['num']]['sbo_rank']}; _np += 1
+        if not NEXT:
+            out['paper'] = _pn.summarize('oddsdata', 'nardata', exclude_day=day)
+        print('paper today decided races', len(_dec), 'picks', _np, 'summary', {k: out.get('paper', {}).get(k) for k in ('bets', 'hits', 'roi', 'pending')})
+    except Exception as e:  # noqa
+        out['notes']['chiho_paper'] = '仮想購入の集計を作れず：' + str(e)[:100].replace('<', '').replace('>', '')
     # 終わったレースの結果（db.netkeiba の結果ページ）
     for rr in races:
         try:
