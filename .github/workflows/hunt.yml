@@ -3,7 +3,7 @@ name: hunt
 on:
   push:
     branches: [hunt]
-    paths: ['scripts/hunt.py', '.github/workflows/hunt.yml']
+    paths: ['scripts/hunt.py', 'scripts/hunt2.py', '.github/workflows/hunt.yml']
 permissions:
   contents: write
 concurrency:
@@ -35,10 +35,11 @@ jobs:
           python-version: '3.12'
       - run: pip install -q numpy pandas scikit-learn lightgbm
       - run: ls nardata/races | head -3; ls nardata/races | wc -l; ls oddsdata/odds 2>/dev/null | wc -l; ls extdata 2>/dev/null
-      - run: set -o pipefail; python3 scripts/hunt.py nar nardata extdata oddsdata 2>&1 | grep -v Warning | tee hunt.txt
+      - run: set -o pipefail; python3 scripts/hunt2.py nardata oddsdata 2>&1 | grep -v Warning | tee hunt2.txt
       - if: always()
         run: |
-          mkdir -p out && cp hunt.txt out/ 2>/dev/null || true
+          mkdir -p out && cp hunt*.txt out/ 2>/dev/null || true
+          git fetch -q origin hunt-out && for f in $(git ls-tree --name-only origin/hunt-out); do [ -f out/$f ] || git show origin/hunt-out:$f > out/$f 2>/dev/null || true; done
           echo "${{ github.sha }} $(date -u)" > out/at.txt
           cd out && git init -q && git checkout -q -b hunt-out
           git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com add -A
