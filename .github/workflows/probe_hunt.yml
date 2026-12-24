@@ -1,14 +1,30 @@
 name: probe_hunt
+# 試し取り：本番の collect_nar_odds.py を15分だけ動かし、馬連・ワイド・水分ボンバー・仮想購入が書けるか件数だけ見る（キャッシュには保存しない）
 on:
   push:
     branches: [hunt]
-    paths: ['scripts/probe_hunt.py', '.github/workflows/probe_hunt.yml']
+    paths: ['scripts/collect_nar_odds.py', '.github/workflows/probe_hunt.yml']
 permissions:
   contents: read
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/probe_hunt.py
+      - run: pip install -q beautifulsoup4 lxml
+      - run: python3 scripts/collect_nar_odds.py --data tmpodds --max-minutes 15
+      - run: |
+          python3 - <<'P'
+          import gzip, json, glob
+          for kind in ('odds', 'pair', 'sbo', 'paper'):
+              for fn in glob.glob(f'tmpodds/{kind}/*.jsonl.gz'):
+                  rs = [json.loads(l) for l in gzip.open(fn, 'rt')]
+                  print(kind, fn[-17:], 'records', len(rs))
+                  if kind == 'pair' and rs:
+                      x = rs[0]; print('  pair sample', x['race_id'], 'umaren', len(x['umaren']), list(x['umaren'].items())[:2], 'wide', len(x['wide']), list(x['wide'].items())[:2])
+                  if kind == 'sbo' and rs:
+                      print('  sbo races', len(rs), 'horses with value in first', sum(v is not None for v in rs[0]['idx'].values()), '/', len(rs[0]['idx']))
+                  if kind == 'paper':
+                      for x in rs: print('  paper', x['race_id'], x['why'], [(p['o2'], p['p2'], p['sbo_rank']) for p in x['picks']])
+          P
