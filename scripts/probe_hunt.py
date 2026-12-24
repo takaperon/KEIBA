@@ -11,19 +11,31 @@ h = get(f'{N}/top/race_list_sub.html?kaisai_date={day}')
 ids = sorted({x for x in re.findall(r'race_id=(\d{12})', h) if x[4:6] != '65'})
 print('races today', len(ids), ids[:3], ids[-3:])
 rid = ids[-1] if ids else None
-for t in ('1', '2', '3', '4', '5', '6', '7', '8', 'b1', 'b4', 'b5'):
+V = [f'{N}/api/api_get_nar_odds.html?pid=api_get_nar_odds&input=UTF-8&output=json&race_id={rid}&type=4&action=init&compress=0',
+     f'{N}/api/api_get_nar_odds.html?pid=api_get_nar_odds&input=UTF-8&output=json&race_id={rid}&type=5&action=init&compress=0',
+     f'{N}/api/api_get_nar_odds.html?race_id={rid}&type=5&action=init',
+     f'{N}/api/api_get_nar_odds.html?race_id={rid}&type=b5&action=init&compress=0']
+for u in V:
     try:
-        j = json.loads(get(f'{N}/api/api_get_nar_odds.html?race_id={rid}&type={t}&action=update'))
-        d = j.get('data') if isinstance(j.get('data'), dict) else {}
-        a = j.get('ary_odds') or (d.get('odds') if d else None)
-        print(f'type={t} keys={list(j.keys())[:8]} status={j.get("odds_status") or j.get("status")}')
-        if isinstance(a, dict):
-            ks = list(a.keys())[:4]
-            print('   ary keys sample', ks, 'n', len(a))
-            for k in ks[:2]:
-                v = a[k]
-                print('   ', k, json.dumps(v, ensure_ascii=False)[:200])
-        else:
-            print('   raw', json.dumps(j, ensure_ascii=False)[:300])
+        b = get(u)
+        print('URL', u.split('?')[1][:90], 'len', len(b))
+        try:
+            j = json.loads(b)
+            def walk(x, path='', depth=0):
+                if depth > 4: return
+                if isinstance(x, dict):
+                    ks = list(x.keys())
+                    print('   ', path, 'dict keys', ks[:6], 'n', len(ks))
+                    for k in ks[:2]: walk(x[k], path + '/' + str(k), depth + 1)
+                elif isinstance(x, list):
+                    print('   ', path, 'list n', len(x), json.dumps(x[:3], ensure_ascii=False)[:150])
+                else:
+                    print('   ', path, repr(x)[:80])
+            walk(j)
+        except Exception:
+            print('   not json:', b[:200].replace('\n', ' '))
     except Exception as e:
-        print('type', t, 'ERR', e)
+        print('ERR', u, e)
+for t in ('b4', 'b5'):
+    b = get(f'{N}/odds/index.html?type={t}&race_id={rid}')
+    print('PAGE', t, 'len', len(b), 'api refs', sorted(set(re.findall(r'api_get_nar_odds[^"\' ]{0,120}', b)))[:5], 'odds cells', len(re.findall(r'class="Odds', b)))
