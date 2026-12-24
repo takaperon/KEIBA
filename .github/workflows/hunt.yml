@@ -3,7 +3,7 @@ name: hunt
 on:
   push:
     branches: [hunt]
-    paths: ['scripts/hunt.py', 'scripts/hunt2.py', '.github/workflows/hunt.yml']
+    paths: ['scripts/hunt.py', 'scripts/hunt2.py', 'scripts/hunt3.py', '.github/workflows/hunt.yml']
 permissions:
   contents: write
 concurrency:
@@ -30,12 +30,17 @@ jobs:
           path: oddsdata
           key: nar-odds-none
           restore-keys: nar-odds-
+      - uses: actions/cache/restore@v4
+        with:
+          path: peddata
+          key: ped-data-none
+          restore-keys: ped-data-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install -q numpy pandas scikit-learn lightgbm
       - run: ls nardata/races | head -3; ls nardata/races | wc -l; ls oddsdata/odds 2>/dev/null | wc -l; ls extdata 2>/dev/null
-      - run: set -o pipefail; python3 scripts/hunt2.py nardata oddsdata 2>&1 | grep -v Warning | tee hunt2.txt
+      - run: set -o pipefail; python3 scripts/hunt3.py nardata extdata peddata 2>&1 | grep -v Warning | tee hunt3.txt
       - if: always()
         run: |
           mkdir -p out && cp hunt*.txt out/ 2>/dev/null || true
