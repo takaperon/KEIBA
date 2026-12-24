@@ -1,0 +1,14 @@
+name: probe_hunt
+on:
+  push:
+    branches: [hunt]
+    paths: ['scripts/probe_hunt.py', '.github/workflows/probe_hunt.yml']
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/probe_hunt.py
