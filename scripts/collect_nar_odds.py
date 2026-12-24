@@ -154,8 +154,8 @@ def main():
             if (rid, 'pair') not in done:
                 try:
                     pr = {'race_id': rid, 'mark': 2, 'post': rec['post']}
-                    for t, nm in (('b4', 'umaren'), ('b5', 'wide')):
-                        pr[nm] = pair_odds(get(f'{N}/odds/index.html?type={t}&race_id={rid}'))
+                    for tp, nm in (('b4', 'umaren'), ('b5', 'wide')):
+                        pr[nm] = pair_odds(get(f'{N}/odds/index.html?type={tp}&race_id={rid}'))
                     pr['at'] = now().strftime('%H:%M:%S')
                     with gzip.open(f'{a.data}/pair/{day}.jsonl.gz', 'at') as f:
                         f.write(json.dumps(pr, ensure_ascii=False) + '\n')
