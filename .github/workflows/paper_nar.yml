@@ -1,0 +1,37 @@
+name: paper_nar
+# 仮想購入（2026-12-24 オーナー「両方始める」）の突き合わせ。お金は使わない。集計値だけを nar-status/paper.json へ
+on:
+  schedule:
+    - cron: '30 1 * * *'
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/paper_nar.py', '.github/workflows/paper_nar.yml']
+permissions:
+  contents: write
+concurrency:
+  group: paper_nar
+  cancel-in-progress: true
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: oddsdata
+          key: nar-odds-none
+          restore-keys: nar-odds-
+      - uses: actions/cache/restore@v4
+        with:
+          path: nardata
+          key: nar-data-none
+          restore-keys: nar-data-
+      - run: python3 scripts/paper_nar.py oddsdata nardata paper.json
+      - name: push counts only
+        run: |
+          git fetch origin nar-status:nar-status && git worktree add ns nar-status && cp paper.json ns/paper.json
+          cd ns && git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com add -A && git -c user.name=keiba-bot -c user.email=keiba-bot@users.noreply.github.com commit -q -m paper || true
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:nar-status || true
