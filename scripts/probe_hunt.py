@@ -11,31 +11,13 @@ h = get(f'{N}/top/race_list_sub.html?kaisai_date={day}')
 ids = sorted({x for x in re.findall(r'race_id=(\d{12})', h) if x[4:6] != '65'})
 print('races today', len(ids), ids[:3], ids[-3:])
 rid = ids[-1] if ids else None
-V = [f'{N}/api/api_get_nar_odds.html?pid=api_get_nar_odds&input=UTF-8&output=json&race_id={rid}&type=4&action=init&compress=0',
-     f'{N}/api/api_get_nar_odds.html?pid=api_get_nar_odds&input=UTF-8&output=json&race_id={rid}&type=5&action=init&compress=0',
-     f'{N}/api/api_get_nar_odds.html?race_id={rid}&type=5&action=init',
-     f'{N}/api/api_get_nar_odds.html?race_id={rid}&type=b5&action=init&compress=0']
-for u in V:
-    try:
-        b = get(u)
-        print('URL', u.split('?')[1][:90], 'len', len(b))
-        try:
-            j = json.loads(b)
-            def walk(x, path='', depth=0):
-                if depth > 4: return
-                if isinstance(x, dict):
-                    ks = list(x.keys())
-                    print('   ', path, 'dict keys', ks[:6], 'n', len(ks))
-                    for k in ks[:2]: walk(x[k], path + '/' + str(k), depth + 1)
-                elif isinstance(x, list):
-                    print('   ', path, 'list n', len(x), json.dumps(x[:3], ensure_ascii=False)[:150])
-                else:
-                    print('   ', path, repr(x)[:80])
-            walk(j)
-        except Exception:
-            print('   not json:', b[:200].replace('\n', ' '))
-    except Exception as e:
-        print('ERR', u, e)
 for t in ('b4', 'b5'):
     b = get(f'{N}/odds/index.html?type={t}&race_id={rid}')
-    print('PAGE', t, 'len', len(b), 'api refs', sorted(set(re.findall(r'api_get_nar_odds[^"\' ]{0,120}', b)))[:5], 'odds cells', len(re.findall(r'class="Odds', b)))
+    ms = [m.start() for m in re.finditer(r'class="Odds', b)]
+    print('PAGE', t, 'cells', len(ms), 'title?', re.findall(r'<title>([^<]*)', b)[:1])
+    for st in ms[12:15] + ms[-2:]:
+        seg = b[max(0, st - 700): st + 250]
+        seg = re.sub(r'<span class="HorseName.*?</span>', '[名]', seg, flags=re.S)
+        seg = re.sub(r'\s+', ' ', seg)
+        print('  ---', seg[-950:])
+    print('  update time', re.findall(r'(\d+:\d+)\s*現在', b)[:3], 'official?', re.findall(r'(締切|確定|発売中)', b)[:3])
