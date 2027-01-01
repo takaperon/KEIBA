@@ -218,7 +218,7 @@ function paperSum(){if(D.next||VIEW!=='race')return '';const P=D.paper;let n=0,h
   return `<div class="card" style="padding:10px 14px"><div class="rh"><b>仮想購入（水分ボンバーの穴馬）</b><span class="sub">お金は使わない記録</span></div>
   <div class="meta" style="color:var(--tx)">${st}〜　<b>${tn}頭</b>　的中 <b>${th}</b>　回収率 <b>${tn?Math.round(tr/tn)+'%':'-'}</b>　収支 <b class="${pf>=0?'':'dn'}">${pf>=0?'+':''}${pf.toLocaleString()}円</b></div>
   <div class="meta">今日：${n+pend}頭（的中${hit}${pend?`・結果待ち${pend}`:''}）${P&&P.pending?`　前日までの突き合わせ待ち ${P.pending}頭`:''}</div>
-  <div class="lg">条件：水分ボンバーの順位が締切2分前の人気より6以上上、2分前の単勝15〜100倍。1頭100円の単勝。<span class="pp on">仮買</span>＝2分前に決まった買い目　<span class="pp">仮候補</span>＝今のオッズ・人気なら条件に入る馬（まだ決まっていない）。過去の検証では後半1年で112%（2,513頭）。</div></div>`}
+  <div class="lg">条件：水分ボンバーの順位が締切2分前の人気より6以上上、2分前の単勝15〜100倍。1頭100円の単勝。<span class="pp on">仮買</span>＝2分前に決まった買い目　<span class="pp">仮候補</span>＝今のオッズ・人気なら条件に入る馬（まだ決まっていない）。過去の検証では後半約1年で96%（2,627頭）、その前の約1年は80%（2,095頭）で、100%には届いていない。</div></div>`}
 // ---- 血統成績（父・母父・父×母父 の条件別成績） ----
 const PD={};let PQ={s:'',m:'',race:null};
 function rctx(r){return {place:r.place_name,surface:r.surface,distance:r.distance,turn:r.turn||null,going:r.going||null,label:`${r.place_name}${r.rno}R ${r.surface||''}${r.distance||''}m`}}
