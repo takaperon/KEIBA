@@ -16,6 +16,7 @@ h1{margin:0;font-size:19px;letter-spacing:.12em}
 .tabs{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
 .tab{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-weight:600}
 .tab.on{border-color:var(--ac);color:var(--ac)}
+.tl{display:grid;grid-template-columns:50px 1fr auto;gap:2px 8px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}.tl:last-child{border-bottom:0}.tl.done{opacity:.5}.tl.nx{background:rgba(124,140,255,.1);border-radius:10px}.tl .tm{font-weight:800;font-size:15px}.tl .tt{font-weight:800;font-size:14px;overflow-wrap:anywhere}.tl .rm{color:var(--mut);font-size:12px;white-space:nowrap}.tl.nx .rm{color:var(--ac);font-weight:800}.tl .tb{grid-column:2/4;font-size:12.5px;color:var(--mut)}.tl .tb b{color:var(--tx)}
 .rn{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
 .rn::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
 .rn button{flex:0 0 auto;width:42px;padding:6px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700}
@@ -110,12 +111,32 @@ let VIEW='race';
 function render(){
   if(VIEW==='ped'){pedView();return}
   const ps=[...new Set(R().map(r=>r.place_name))];
-  tabs.innerHTML=ps.map(p=>`<button class="tab ${p===place?'on':''}" onclick="VIEW='race';place='${p}';const nx=R().find(r=>r.place_name===place&&!done(r));rno=nx?nx.rno:1;render()">${p}</button>`).join('');
+  if(VIEW==='time'&&mode!=='chiho')VIEW='race';
+  tabs.innerHTML=(mode==='chiho'&&ps.length?`<button class="tab ${VIEW==='time'?'on':''}" onclick="VIEW='time';render();scrollTo(0,0)">発走順</button>`:'')+ps.map(p=>`<button class="tab ${VIEW!=='time'&&p===place?'on':''}" onclick="FT=false;VIEW='race';place='${p}';const nx=R().find(r=>r.place_name===place&&!done(r));rno=nx?nx.rno:1;render()">${p}</button>`).join('');
   if(!ps.length){rn.innerHTML='';main.innerHTML=note()+`<div class="empty">${mode==='chuo'?'中央':'地方'}は今日の開催がありません</div>`;return}
+  if(VIEW==='time'){rn.innerHTML='';main.innerHTML=timeView();return}
   rn.innerHTML=R().filter(r=>r.place_name===place).map(r=>`<button class="${r.rno===rno?'on':''} ${done(r)?'done':''}" onclick="rno=${r.rno};LIVE={};VIEW='race';render();scrollTo(0,0)">${r.rno}R</button>`).join('');
   const r=R().find(x=>x.place_name===place&&x.rno===rno);
-  main.innerHTML=note()+(mode==='chiho'?paperSum():'')+(r?race(r):'');
+  main.innerHTML=(FT&&mode==='chiho'?timeNav(r):'')+note()+(mode==='chiho'?paperSum():'')+(r?race(r):'');
 }
+// ---- 発走順（2027-01-01 オーナー「地方競馬の方、発走順に見れる欄も作って」）：全場のレースを時刻順に ----
+let FT=false; // 発走順から開いたレースか
+const tkey=r=>String(r.post_time||'99:99').padStart(5,'0');
+const byTime=()=>[...R()].sort((a,b)=>tkey(a).localeCompare(tkey(b))||String(a.place_name).localeCompare(String(b.place_name))||a.rno-b.rno);
+function goRace(p,n){place=p;rno=n;FT=true;LIVE={};VIEW='race';render();scrollTo(0,0)}
+function minsTo(r){if(rdate()!==today||!r.post_time)return null;const [h,m]=r.post_time.split(':').map(Number),j=jst();return h*60+m-(j.getUTCHours()*60+j.getUTCMinutes())}
+function timeNav(r){const l=byTime(),i=l.indexOf(r),n=l[i+1],b=l[i-1];const k=(x,t)=>x?`<a href="javascript:void 0" onclick="goRace('${x.place_name}',${x.rno})" style="color:var(--ac)">${t(x)}</a>`:'<span></span>';
+  return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;margin:0 2px 10px">${k(b,x=>`◀ ${x.post_time||''} ${x.place_name}${x.rno}R`)}<a href="javascript:void 0" onclick="VIEW='time';render();scrollTo(0,0)" style="color:var(--ac)">発走順へ</a>${k(n,x=>`${x.post_time||''} ${x.place_name}${x.rno}R ▶`)}</div>`}
+function timeRow(r,nx){const f=done(r),m=minsTo(r),run=r.runners.filter(h=>!h.cancel);const k=run.some(h=>h.score2!=null)?'score2':'score';
+  const top=run.filter(h=>h[k]!=null).sort((a,b)=>b[k]-a[k])[0];const win=run.find(h=>h.pos===1);const od=h=>h.final_tan??h.odds;
+  const pp=run.map(h=>{const x=ppk(r,h);return x?`${h.num}${x}`:''}).filter(Boolean).join(' ');
+  return `<div class="tl ${f?'done':''} ${nx?'nx':''}" onclick="goRace('${r.place_name}',${r.rno})"><span class="tm">${r.post_time||'--:--'}</span><span class="tt">${r.place_name}${r.rno}R <span class="sub" style="font-weight:600">${esc(r.race_name||'')}</span></span><span class="rm">${f?(win?'結果あり':'発走済み'):m==null?'':m<=0?'まもなく':m<60?`あと${m}分`:`あと${Math.floor(m/60)}時間${m%60}分`}</span>
+  <span class="tb">${r.banei?'ばんえい':`${r.surface||''}${r.distance||''}m`}　${run.length}頭${r.going?'　'+r.going:''}${top?`　${k==='score2'?'合成':'HORSE'}1位 <b>${top.num} ${esc(top.horse)}</b>${od(top)?` ${od(top)}倍`:''}${top.pos!=null?`（${top.pos}着）`:''}`:''}${win&&win!==top?`　1着 <b>${win.num} ${esc(win.horse)}</b>`:''}${pp?`　${pp}`:''}</span></div>`}
+function timeView(){const l=byTime(),a=l.filter(r=>!done(r)),b=l.filter(done);
+  return `<div class="card"><div class="rh"><div class="rt">これから発走</div><span class="sub">${a.length}レース</span></div>${a.length?a.map((r,i)=>timeRow(r,i===0&&rdate()===today)).join(''):'<div class="meta">今日のレースはすべて発走済みです</div>'}</div>
+  ${b.length?`<div class="card"><div class="rh"><div class="rt">発走済み</div><span class="sub">${b.length}レース（新しい順）</span></div>${b.reverse().map(r=>timeRow(r)).join('')}</div>`:''}
+  <div class="lg">押すとそのレースの表が開きます。発走時刻・オッズはデータ作成時点のもの（遅れや変更はすぐには反映されません）。</div>`}
+setInterval(()=>{if(VIEW==='time'&&D.date&&mode==='chiho'&&!document.hidden)main.innerHTML=timeView()},30000);
 const esc=t=>String(t??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function note(){const nx=D.next?'<b>翌日の出走表</b>（前日の夜に作ったもの。馬体重と当日のオッズはまだ無い。地方は単勝オッズも無し。当日の朝からは「今日」で見てください）<br>':'';const cd=mode==='chuo'&&D.chuo_date&&D.chuo_date!==D.date?`<b>出馬表は ${+D.chuo_date.slice(4,6)}/${+D.chuo_date.slice(6)}（${'日月火水木金土'[new Date(+D.chuo_date.slice(0,4),+D.chuo_date.slice(4,6)-1,+D.chuo_date.slice(6)).getDay()]}）の分</b>（オッズは発売が始まってから）<br>`:'';const n=cd+(D.notes[mode]||'')+(D.notes[mode+'_ext']?'<br>'+D.notes[mode+'_ext']:'')+(mode==='chiho'&&D.notes.chiho_noken?'<br>'+D.notes.chiho_noken:'')+(mode==='chiho'&&D.notes.chiho_banei?'<br>'+D.notes.chiho_banei:'')+(D.notes[mode+'_pm']?'<br>'+D.notes[mode+'_pm']:'')+(D.notes[mode+'_apt']?'<br>'+D.notes[mode+'_apt']:'');const e=D.notes[mode+'_error'];return `<div class="warn">${nx}${n}${e?'<br>取得エラー：'+esc(e):''}</div>`}
 const SORTS=[['num','馬番'],['odds','単勝'],['score','SCORE'],['s2','合成'],['pp','3着内'],['ev','EV'],['ext','外部'],['mv','10→2分売れ'],['mv60','1時間前比'],['pos','着順']];
@@ -313,7 +334,7 @@ async function liveOdds(r){if(!r||!r.id)return;const kind=mode==='chuo'?'jra':'n
 async function refresh(){const btn=document.getElementById('rf');btn.textContent='更新中…';btn.disabled=true;
   try{const cur={mode,place,rno};await loadData();mode=cur.mode;place=cur.place;rno=cur.rno;
     const r=R().find(x=>x.place_name===place&&x.rno===rno);
-    if(r&&!done(r)){try{await liveOdds(r)}catch(e){LIVE={at:'取得できず（'+e.message+'）',race:''}}}
+    if(r&&VIEW!=='time'&&!done(r)){try{await liveOdds(r)}catch(e){LIVE={at:'取得できず（'+e.message+'）',race:''}}}
     init();if(cur.place&&R().some(x=>x.place_name===cur.place)){place=cur.place;rno=cur.rno;render()}
   }catch(e){main.innerHTML=`<div class="warn">データを開けませんでした（${e.message}）。鍵のリンクから一度開き直してください。</div>`}
   btn.textContent='↻ 更新';btn.disabled=false}
